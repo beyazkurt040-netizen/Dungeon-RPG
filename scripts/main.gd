@@ -323,7 +323,7 @@ func _process(delta: float) -> void:
 	if game_state != "game":
 		queue_redraw()
 		return
-	if dialogue_active or reward_choice_active or rank_choice_active:
+	if dialogue_active or reward_choice_active or rank_choice_active or path_choice_active:
 		queue_redraw()
 		return
 	if game_over or victory:
