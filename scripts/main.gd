@@ -12,6 +12,7 @@ const PixelArt = preload("res://scripts/game/pixel_art.gd")
 const RankSystem = preload("res://scripts/systems/rank_system.gd")
 const MoodEngine = preload("res://scripts/systems/mood_engine.gd")
 const CombatFeedback = preload("res://scripts/systems/combat_feedback.gd")
+const DungeonGraph = preload("res://scripts/systems/dungeon_graph.gd")
 
 const SFX_SAMPLE_RATE := 22050
 const DIALOGUE := [
@@ -31,6 +32,13 @@ var rank_choice_active := false
 var rank_choice_mode := "mutation"
 var rank_choice_options: Array[Dictionary] = []
 var combat_feedback = CombatFeedback.new()
+var dungeon_graph: Dictionary = {}
+var current_room_id := "main_1"
+var current_room_data: Dictionary = {}
+var visited_rooms: Dictionary = {}
+var dungeon_keys: Array[String] = []
+var path_choice_active := false
+var path_choice_options: Array[Dictionary] = []
 var joystick_touch_id := -1
 var joystick_origin := Vector2.ZERO
 var joystick_vector := Vector2.ZERO
@@ -183,6 +191,12 @@ func _start_game() -> void:
 	var data: Dictionary = character_data[selected_character]
 	progression = Progression.new()
 	rank_state = RankSystem.create_state(selected_character)
+	dungeon_graph = DungeonGraph.generate(int(Time.get_unix_time_from_system()), 1)
+	current_room_id = "main_1"
+	visited_rooms = {"main_1": true}
+	dungeon_keys.clear()
+	path_choice_active = false
+	path_choice_options.clear()
 	rank_choice_active = false
 	rank_choice_options.clear()
 	progression.max_hp = int(data["hp"])
@@ -253,6 +267,13 @@ func _input(event: InputEvent) -> void:
 			_choose_rank_choice(clampi(int(event.position.x / (choice_width / 3.0)), 0, 2))
 		elif event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_1, KEY_2, KEY_3]:
 			_choose_rank_choice(int(event.keycode - KEY_1))
+		return
+	if path_choice_active:
+		if event is InputEventScreenTouch and event.pressed:
+			var path_width := get_viewport_rect().size.x
+			_choose_dungeon_path(clampi(int(event.position.x / (path_width / 3.0)), 0, 2))
+		elif event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_1, KEY_2, KEY_3]:
+			_choose_dungeon_path(int(event.keycode - KEY_1))
 		return
 	if reward_choice_active:
 		if event is InputEventScreenTouch and event.pressed:
@@ -360,19 +381,32 @@ func _spawn_room() -> void:
 	enemies.clear()
 	room_reward_paid = false
 	reward_choice_active = false
+	path_choice_active = false
 	player_position = Vector2(480, 285)
-	if room_number == ROOM_COUNT:
+	current_room_data = {}
+	for room in dungeon_graph.get("nodes", []):
+		if String(room.get("id", "")) == current_room_id:
+			current_room_data = room
+			break
+	if current_room_data.is_empty():
+		push_error("Dungeon room node missing: " + current_room_id)
+		game_over = true
+		return
+	var room_type := String(current_room_data.get("type", "combat"))
+	var danger := int(current_room_data.get("danger", 1))
+	if room_type == "boss":
 		_add_enemy(Vector2(480, 175), 1050, 58.0, Color("#a63d42"), true)
 		_add_enemy(Vector2(340, 190), 210, 42.0, Color("#76505c"), false)
 		_add_enemy(Vector2(620, 190), 210, 42.0, Color("#76505c"), false)
 		_add_enemy(Vector2(480, 340), 260, 36.0, Color("#76505c"), false)
-	else:
-		var count := mini(4 + room_number, 12)
+	elif room_type not in ["treasure", "boss_prep", "corridor"]:
+		var count := clampi(2 + danger + room_number / 2, 2, 9)
 		for i in range(count):
 			var angle := TAU * float(i) / float(count)
-			var spawn_pos := Vector2(480, 285) + Vector2.RIGHT.rotated(angle) * (115.0 + float(i % 3) * 22.0)
-			_add_enemy(spawn_pos, 52 + room_number * 13, 38.0 + room_number * 2.0, Color("#8b7770"), false)
-	room_message = "BOSS ODASI" if room_number == ROOM_COUNT else "ODA %d" % room_number
+			var spawn_pos := Vector2(480, 285) + Vector2.RIGHT.rotated(angle) * (105.0 + float(i % 3) * 24.0)
+			_add_enemy(spawn_pos, 52 + danger * 16, 36.0 + danger * 3.0, Color("#8b7770"), false)
+	var biome_name := String(dungeon_graph.get("biome", "unknown")).to_upper()
+	room_message = "%s  |  %s" % [room_type.to_upper(), biome_name]
 	message_timer = 1.8
 
 func _add_enemy(pos: Vector2, hp: int, speed: float, tint: Color, is_boss: bool) -> void:
@@ -583,13 +617,51 @@ func _check_room_exit() -> void:
 		reward_choice_active = true
 		room_message = "ODA TEMIZLENDI: +%d XP  +%d ALTIN" % [bonus_xp, bonus_gold]
 		message_timer = 3.0
-	if enemies.is_empty() and not reward_choice_active and player_position.y < 66.0:
-		if room_number >= ROOM_COUNT:
-			victory = true
-			room_message = "ZINDAN TAMAMLANDI"
-		else:
-			room_number += 1
-			_spawn_room()
+	if enemies.is_empty() and not reward_choice_active and not path_choice_active and player_position.y < 66.0:
+		_open_dungeon_path_choice()
+
+func _open_dungeon_path_choice() -> void:
+	if current_room_id == "boss":
+		victory = true
+		room_message = "ZINDAN TAMAMLANDI"
+		queue_redraw()
+		return
+	path_choice_options.clear()
+	for edge in dungeon_graph.get("edges", []):
+		if String(edge.get("from", "")) != current_room_id:
+			continue
+		var target_id := String(edge.get("to", ""))
+		if visited_rooms.has(target_id):
+			continue
+		if not DungeonGraph.can_traverse(edge, dungeon_keys):
+			continue
+		for room in dungeon_graph.get("nodes", []):
+			if String(room.get("id", "")) == target_id:
+				path_choice_options.append(room)
+				break
+	if path_choice_options.is_empty():
+		push_error("No reachable next dungeon room from: " + current_room_id)
+		game_over = true
+		return
+	path_choice_active = true
+	queue_redraw()
+
+func _choose_dungeon_path(choice: int) -> void:
+	if not path_choice_active or path_choice_options.is_empty():
+		return
+	var selected_index := clampi(choice, 0, path_choice_options.size() - 1)
+	var selected_room: Dictionary = path_choice_options[selected_index]
+	current_room_id = String(selected_room.get("id", ""))
+	visited_rooms[current_room_id] = true
+	room_number = visited_rooms.size()
+	if String(selected_room.get("key_drop", "")) == "ritual_key" and not ("ritual_key" in dungeon_keys):
+		dungeon_keys.append("ritual_key")
+		room_message = "RITUAL ANAHTARI BULUNDU"
+		message_timer = 2.0
+	path_choice_active = false
+	path_choice_options.clear()
+	_spawn_room()
+	queue_redraw()
 
 func _choose_room_reward(choice: int) -> void:
 	if not reward_choice_active:
@@ -608,6 +680,7 @@ func _choose_room_reward(choice: int) -> void:
 			room_message = "KADIM ZIRH: SAVUNMA +2"
 	reward_choice_active = false
 	message_timer = 2.0
+	_open_dungeon_path_choice()
 	queue_redraw()
 
 func _draw_main_menu(size: Vector2) -> void:
@@ -724,6 +797,16 @@ func _draw() -> void:
 			draw_rect(rect, Color("#b28a48"), false, 2.0)
 			draw_string(ThemeDB.fallback_font, Vector2(rect.position.x, rect.position.y + 29), labels[c], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 14, Color("#f0d9b0"))
 			draw_string(ThemeDB.fallback_font, Vector2(rect.position.x, rect.position.y + 52), descriptions[c], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 12, Color("#d4c8b8"))
+	if path_choice_active:
+		draw_rect(Rect2(0, size.y * 0.50, size.x, size.y * 0.50), Color(0.025, 0.02, 0.03, 0.98))
+		draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.57), "ZINDAN YOLUNU SEC", HORIZONTAL_ALIGNMENT_CENTER, size.x, 21, Color("#e2c68d"))
+		for path_index in range(mini(3, path_choice_options.size())):
+			var path_option: Dictionary = path_choice_options[path_index]
+			var path_card := Rect2(float(path_index) * size.x / 3.0 + 8, size.y * 0.64, size.x / 3.0 - 16, size.y * 0.27)
+			draw_rect(path_card, Color("#342c32"))
+			draw_rect(path_card, Color("#b28a48"), false, 2.0)
+			draw_string(ThemeDB.fallback_font, Vector2(path_card.position.x, path_card.position.y + 30), String(path_option.get("type", "ROOM")).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, path_card.size.x, 14, Color("#f0d9b0"))
+			draw_string(ThemeDB.fallback_font, Vector2(path_card.position.x, path_card.position.y + 55), "TEHLIKE %d" % int(path_option.get("danger", 0)), HORIZONTAL_ALIGNMENT_CENTER, path_card.size.x, 12, Color("#d4c8b8"))
 	if rank_choice_active:
 		draw_rect(Rect2(0, size.y * 0.50, size.x, size.y * 0.50), Color(0.025, 0.02, 0.03, 0.98))
 		var heading := "RANK DALI SEC" if rank_choice_mode == "branch" else "SINIF MUTASYONU SEC"
