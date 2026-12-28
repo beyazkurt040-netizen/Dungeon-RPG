@@ -39,7 +39,10 @@ func _test_character_matrix(failures: Array[String]) -> void:
 		var ids: Array[String] = []
 		for choice in choices:
 			ids.append(String(choice.get("id", "")))
-		if ids.size() != ids.duplicate().size():
+		var unique_ids: Dictionary = {}
+		for mutation_id in ids:
+			unique_ids[mutation_id] = true
+		if unique_ids.size() != ids.size():
 			failures.append("Duplicate mutation choice: %s" % profile.get("id", "unknown"))
 		var branch_id := String(profile["branches"][0]["id"])
 		if not RankSystem.choose_branch(state, branch_id):
