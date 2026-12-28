@@ -64,11 +64,11 @@ var fallback_hide_queued := false
 var current_mood := "KARARLI"
 var mood_timer := 0.0
 var character_data := [
- {"name":"KARA - MUHAFIZ","role":"DENGELI SAVASCI","story":"Eski bir kraliyet muhafizi. Kalkanini kaybetti ama yeminini degil.","hp":120,"damage":25,"speed":175.0,"color":Color("#a63d42")},
- {"name":"SERA - GOLGE","role":"HIZLI SUIKASTCI","story":"Sarayin karanlik koridorlarinda yetismis sessiz bir avci.","hp":85,"damage":34,"speed":220.0,"color":Color("#7960a6")},
- {"name":"ORIN - RUH BUYUCUSU","role":"BUYU USTASI","story":"Unutulmus yazmalari okuyabilen gezgin bir bilgin.","hp":90,"damage":30,"speed":185.0,"color":Color("#4b8f9c")},
- {"name":"BOR - YIKAN","role":"AGIR SAVASCI","story":"Kuzey madenlerinden gelen, agir silah tasiyan bir savasci.","hp":145,"damage":29,"speed":155.0,"color":Color("#a87843")},
- {"name":"LYRA - IZCI","role":"CEVIK AVCI","story":"Kayip yollarin izini suren, her tuzagi onceden fark eden izci.","hp":100,"damage":27,"speed":200.0,"color":Color("#6d9462")}
+ {"name":"KARA - KAN KESICISI","role":"GOLGE / INFAZ SUikASTCISI","story":"Kara, eski bir cellat hanedaninin son varisi. Kan izi ve golge adimiyla hedeflerini avlar.","hp":105,"damage":30,"speed":205.0,"color":Color("#a63d42")},
+ {"name":"SERA - RITIM NISANCISI","role":"MENZILLI / ELEMENT KONTROLCUSU","story":"Sera, kuzey kulelerinin keskin nisancisi. Her atisi ritimle guclenir; buz ve prizma izleri birakir.","hp":90,"damage":27,"speed":195.0,"color":Color("#7960a6")},
+ {"name":"ORIN - SIPER MUHAFIZI","role":"TAKTIK MUHENDIS / ON CEPHE","story":"Orin, kusatma hatlarinda yetismis bir muhendis. Darbeleri kinetik yuke cevirip siperini dusmanlara karsi kullanir.","hp":135,"damage":24,"speed":165.0,"color":Color("#4b8f9c")},
+ {"name":"BOR - YIKAN","role":"MOMENTUM / YIKIM SAVASCISI","story":"Bor, kuzey madenlerinin zincirlerinden kurtuldu. Her darbede ivme ve ofke biriktiren bir yikim savascisi.","hp":145,"damage":32,"speed":155.0,"color":Color("#a87843")},
+ {"name":"LYRA - REZONANS MISTIGI","role":"AKIS / ZINCIRLEME BUYUCU","story":"Lyra, kayip bir tapinagin son muhafizi. Ruh akislarini muhurleyerek alanlari ve elementleri birbirine baglar.","hp":100,"damage":28,"speed":185.0,"color":Color("#6d9462")}
 ]
 
 func _ready() -> void:
@@ -449,17 +449,17 @@ func _try_attack() -> void:
 			damage = int(round(float(damage) * 1.25))
 		match selected_character:
 			1:
-				reach = 88.0
+				reach = 280.0
 				damage = int(damage * 0.82)
 			2:
-				reach = 245.0
-				damage = int(damage * 0.95)
+				reach = 96.0
+				damage = int(damage * 1.05)
 			3:
-				reach = 92.0
-				damage = int(damage * 1.55)
+				reach = 104.0
+				damage = int(damage * 1.35)
 			4:
-				reach = 280.0
-				damage = int(damage * 0.78)
+				reach = 235.0
+				damage = int(damage * 0.90)
 		if distance <= reach and in_front:
 			_damage_enemy(i, damage, 180.0 if selected_character == 3 else 110.0)
 	if selected_character == 2:
