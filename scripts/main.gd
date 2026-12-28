@@ -64,7 +64,7 @@ var fallback_hide_queued := false
 var current_mood := "KARARLI"
 var mood_timer := 0.0
 var character_data := [
- {"name":"KARA - KAN KESICISI","role":"GOLGE / INFAZ SUikASTCISI","story":"Kara, eski bir cellat hanedaninin son varisi. Kan izi ve golge adimiyla hedeflerini avlar.","hp":105,"damage":30,"speed":205.0,"color":Color("#a63d42")},
+ {"name":"KARA - KAN KESICISI","role":"GOLGE / INFAZ SUIKASTCISI","story":"Kara, eski bir cellat hanedaninin son varisi. Kan izi ve golge adimiyla hedeflerini avlar.","hp":105,"damage":30,"speed":205.0,"color":Color("#a63d42")},
  {"name":"SERA - RITIM NISANCISI","role":"MENZILLI / ELEMENT KONTROLCUSU","story":"Sera, kuzey kulelerinin keskin nisancisi. Her atisi ritimle guclenir; buz ve prizma izleri birakir.","hp":90,"damage":27,"speed":195.0,"color":Color("#7960a6")},
  {"name":"ORIN - SIPER MUHAFIZI","role":"TAKTIK MUHENDIS / ON CEPHE","story":"Orin, kusatma hatlarinda yetismis bir muhendis. Darbeleri kinetik yuke cevirip siperini dusmanlara karsi kullanir.","hp":135,"damage":24,"speed":165.0,"color":Color("#4b8f9c")},
  {"name":"BOR - YIKAN","role":"MOMENTUM / YIKIM SAVASCISI","story":"Bor, kuzey madenlerinin zincirlerinden kurtuldu. Her darbede ivme ve ofke biriktiren bir yikim savascisi.","hp":145,"damage":32,"speed":155.0,"color":Color("#a87843")},
@@ -469,35 +469,50 @@ func _try_attack() -> void:
 		message_timer = 2.5
 
 func _use_special() -> void:
-	if special_cooldown > 0.0 or game_over or victory or reward_choice_active:
+	if special_cooldown > 0.0 or game_over or victory or reward_choice_active or rank_choice_active:
 		return
 	special_cooldown = 8.0
 	_play_sfx("magic")
 	match selected_character:
 		0:
-			defense += 2
-			player_hp = mini(progression.max_hp, player_hp + 18)
-			room_message = "KALKAN YEMINI: SAVUNMA +2"
+			var target_index := -1
+			var target_distance := 260.0
+			for i in range(enemies.size()):
+				var distance: float = player_position.distance_to(enemies[i]["pos"])
+				if distance < target_distance:
+					target_distance = distance
+					target_index = i
+			if target_index >= 0:
+				player_position = enemies[target_index]["pos"] - player_direction * 28.0
+				_damage_enemy(target_index, int(progression.attack_damage * 2.1), 260.0)
+			room_message = "KIZIL GOLGE: ARKA KESIK"
 		1:
+			var volley_hits := 0
 			for i in range(enemies.size() - 1, -1, -1):
-				if enemies[i]["pos"].distance_to(player_position) < 155.0:
-					_damage_enemy(i, int(progression.attack_damage * 1.8), 340.0)
-			room_message = "GOLGE PATLAMASI"
+				var offset: Vector2 = enemies[i]["pos"] - player_position
+				if volley_hits < 3 and offset.length() < 285.0 and player_direction.dot(offset.normalized()) > 0.25:
+					_damage_enemy(i, int(progression.attack_damage * 1.45), 180.0)
+					volley_hits += 1
+			room_message = "PRIZMA: UC ATIŞLIK YAYLIM"
 		2:
+			defense += 3
+			player_hp = mini(progression.max_hp, player_hp + 12)
 			for i in range(enemies.size() - 1, -1, -1):
-				if enemies[i]["pos"].distance_to(player_position) < 230.0:
-					_damage_enemy(i, int(progression.attack_damage * 2.1), 230.0)
-			room_message = "RUH ALEVI"
+				if enemies[i]["pos"].distance_to(player_position) < 112.0:
+					_damage_enemy(i, int(progression.attack_damage * 1.25), 220.0)
+			room_message = "KINETIK SIPER: KARSI SARSINTI"
 		3:
 			for i in range(enemies.size() - 1, -1, -1):
 				if enemies[i]["pos"].distance_to(player_position) < 175.0:
 					_damage_enemy(i, int(progression.attack_damage * 2.4), 420.0)
-			room_message = "YER SARSINTISI"
+			room_message = "TITAN DARBE: YER SARSINTISI"
 		4:
-			var remaining := mini(3, enemies.size())
-			for i in range(remaining - 1, -1, -1):
-				_damage_enemy(i, int(progression.attack_damage * 1.55), 180.0)
-			room_message = "UC OK SALVOSU"
+			var chain_hits := 0
+			for i in range(enemies.size() - 1, -1, -1):
+				if chain_hits < 4 and enemies[i]["pos"].distance_to(player_position) < 245.0:
+					_damage_enemy(i, int(progression.attack_damage * 1.75), 190.0)
+					chain_hits += 1
+			room_message = "HIPER REZONANS: ZINCIR REAKSIYONU"
 	message_timer = 2.0
 	_spawn_hit_effect(player_position, "OZEL YETENEK", Color("#8ce7f2"))
 
