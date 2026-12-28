@@ -12,10 +12,12 @@ const PixelArt = preload("res://scripts/game/pixel_art.gd")
 
 const SFX_SAMPLE_RATE := 22050
 const DIALOGUE := [
-	{"speaker": "YARALI MUHAFIZ", "text": "Sonunda biri geldi... Bu mezarligin altinda eski bir kralin mezari var."},
-	{"speaker": "YARALI MUHAFIZ", "text": "Iskeletler gecitleri tuttu. Odalari temizlemeden kuzey kapilari acilmaz."},
-	{"speaker": "YARALI MUHAFIZ", "text": "Dikkatli ol. Kralin muhafizi hala taht salonunda..."},
-	{"speaker": "SEN", "text": "O halde bu laneti burada bitirecegim."}
+	{"speaker": "YARALI MUHAFIZ", "text": "Dur... Bir adim daha atma. Taslarin altinda uyuyan seyler var. Adim Arven. Bu mezarin kapisini korumakla gorevliydim."},
+	{"speaker": "ARVEN", "text": "Yillar once Kral Vaelor, halkini korumak icin yeraltinda bir siginak insa ettirdi. Fakat kral olunce siginagi kendi mezarina cevirdi."},
+	{"speaker": "ARVEN", "text": "Mezarin muhafizlari artik emir dinlemiyor. Her odada laneti besleyen bir muhur var. Muhurlari kirarsan taht salonuna giden yol acilacak."},
+	{"speaker": "ARVEN", "text": "Bu kilic benim degil. Onu benden once buraya giren bir gezgin birakti. Sana verecegim. Altin ve tecrube toplarsan demircide guclenebilirsin."},
+	{"speaker": "SEN", "text": "Bu kadar insanin kaybolmasina izin vermeyecegim. Kralin mezarina inecegim."},
+	{"speaker": "ARVEN", "text": "O halde git. Ve unutma... tahtta oturan sey artik Vaelor olmayabilir."}
 ]
 
 var player_position := Vector2(480, 285)
@@ -196,6 +198,11 @@ func _input(event: InputEvent) -> void:
 				joystick_touch_id = event.index
 				joystick_origin = event.position
 				joystick_vector = Vector2.ZERO
+			elif event.position.x > screen_size.x - 160.0 and event.position.y < 70.0:
+				if event.position.x < screen_size.x - 80.0:
+					_buy_upgrade("weapon")
+				else:
+					_buy_upgrade("armor")
 			elif event.position.x > screen_size.x * 0.68:
 				if event.position.y > screen_size.y - 125.0:
 					_try_attack()
@@ -456,6 +463,10 @@ func _draw() -> void:
 	draw_rect(Rect2(18, 14, 190, 16), Color("#3b282b"))
 	draw_rect(Rect2(18, 14, 190.0 * float(player_hp) / float(progression.max_hp), 16), Color("#a43d45"))
 	draw_string(ThemeDB.fallback_font, Vector2(20, 44), "CAN %d/%d   LV %d   XP %d/%d   ALTIN %d   ODA %d/%d" % [player_hp, progression.max_hp, progression.level, progression.xp, progression.xp_to_next, progression.gold, room_number, ROOM_COUNT], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#eee4dc"))
+	draw_rect(Rect2(size.x - 164, 10, 70, 42), Color("#59402a"))
+	draw_rect(Rect2(size.x - 86, 10, 70, 42), Color("#394b43"))
+	draw_string(ThemeDB.fallback_font, Vector2(size.x - 162, 36), "SILAH 35", HORIZONTAL_ALIGNMENT_CENTER, 68, 12, Color("#f3dfbc"))
+	draw_string(ThemeDB.fallback_font, Vector2(size.x - 84, 36), "ZIRH 30", HORIZONTAL_ALIGNMENT_CENTER, 68, 12, Color("#e0e8d7"))
 	if message_timer > 0.0 or enemies.is_empty():
 		draw_string(ThemeDB.fallback_font, Vector2(250, 30), room_message, HORIZONTAL_ALIGNMENT_CENTER, 460, 16, Color("#e2c68d"))
 
