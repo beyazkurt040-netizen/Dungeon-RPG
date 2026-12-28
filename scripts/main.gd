@@ -626,19 +626,7 @@ func _open_dungeon_path_choice() -> void:
 		room_message = "ZINDAN TAMAMLANDI"
 		queue_redraw()
 		return
-	path_choice_options.clear()
-	for edge in dungeon_graph.get("edges", []):
-		if String(edge.get("from", "")) != current_room_id:
-			continue
-		var target_id := String(edge.get("to", ""))
-		if visited_rooms.has(target_id):
-			continue
-		if not DungeonGraph.can_traverse(edge, dungeon_keys):
-			continue
-		for room in dungeon_graph.get("nodes", []):
-			if String(room.get("id", "")) == target_id:
-				path_choice_options.append(room)
-				break
+	path_choice_options = DungeonGraph.available_next_rooms(dungeon_graph, current_room_id, visited_rooms, dungeon_keys)
 	if path_choice_options.is_empty():
 		push_error("No reachable next dungeon room from: " + current_room_id)
 		game_over = true
