@@ -23,7 +23,7 @@ func _run() -> void:
 	_test_runtime_systems(failures)
 	_test_project_inventory(failures)
 	if failures.is_empty():
-		print("DUNGEON_TESTS: PASS characters=5 ranks=9 dungeon_seeds=300 runtime_systems=7 inventory=checked")
+		print("DUNGEON_TESTS: PASS characters=5 ranks=9 class_trials=5 dungeon_seeds=300 runtime_systems=7 inventory=checked")
 		quit(0)
 	else:
 		for failure in failures:
@@ -45,6 +45,11 @@ func _test_character_matrix(failures: Array[String]) -> void:
 				failures.append("Mutation pool collision: " + mutation_id)
 			all_mutation_ids[mutation_id] = true
 		var state := RankSystem.create_state(character_id)
+		var trial: Dictionary = profile.get("trial", {})
+		var trial_stats: Dictionary = {}
+		trial_stats[String(trial.get("stat", ""))] = int(trial.get("required", 1))
+		if not RankSystem.evaluate_trial(state, trial_stats):
+			failures.append("Class rank trial failed: %s" % profile.get("id", "unknown"))
 		var rank_result := RankSystem.grant_xp(state, 1000000)
 		if RankSystem.rank_name(state) != "APEX" or int(rank_result["rank_ups"]) != 8:
 			failures.append("Rank progression did not reach APEX: %s" % profile.get("id", "unknown"))
@@ -64,6 +69,10 @@ func _test_character_matrix(failures: Array[String]) -> void:
 			failures.append("Character branch selection failed: %s" % profile.get("id", "unknown"))
 		if not RankSystem.choose_mutation(state, String(choices[0]["id"]), choices):
 			failures.append("Mutation selection failed: %s" % profile.get("id", "unknown"))
+		var next_choices := RankSystem.get_rank_choices(state, "KARARLI", character_id * 7919 + 97)
+		for next_choice in next_choices:
+			if String(next_choice.get("id", "")) == String(choices[0].get("id", "")):
+				failures.append("Owned mutation was offered again: %s" % profile.get("id", "unknown"))
 		var modifiers := RankSystem.combat_modifiers(character_id, "OFKELI", 7)
 		if float(modifiers.get("attack_speed", 0.0)) <= 0.0 or float(modifiers.get("dodge_cancel_window", 0.0)) <= 0.0:
 			failures.append("Invalid combat modifiers: %s" % profile.get("id", "unknown"))
