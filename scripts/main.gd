@@ -186,6 +186,13 @@ func _input(event: InputEvent) -> void:
 				selected_character = (selected_character + 1) % character_data.size()
 			queue_redraw()
 		return
+	if reward_choice_active:
+		if event is InputEventScreenTouch and event.pressed:
+			var width := get_viewport_rect().size.x
+			_choose_room_reward(clampi(int(event.position.x / (width / 3.0)), 0, 2))
+		elif event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_1, KEY_2, KEY_3]:
+			_choose_room_reward(int(event.keycode - KEY_1))
+		return
 	if dialogue_active:
 		if event is InputEventScreenTouch and event.pressed:
 			_advance_dialogue()
@@ -428,21 +435,41 @@ func _try_dodge() -> void:
 func _check_room_exit() -> void:
 	if enemies.is_empty() and not room_reward_paid:
 		room_reward_paid = true
-		var bonus_gold := 12 + room_number * 4
-		var bonus_xp := 15 + room_number * 8
+		var bonus_gold := 24 + room_number * 8
+		var bonus_xp := 35 + room_number * 14
 		progression.gold += bonus_gold
 		var gained: int = progression.grant_rewards(bonus_xp, 0)
 		if gained > 0:
 			player_hp = mini(progression.max_hp, player_hp + 20 * gained)
-		room_message = "ODA ODULU: +%d XP  +%d ALTIN" % [bonus_xp, bonus_gold]
+		reward_choice_active = true
+		room_message = "ODA TEMIZLENDI: +%d XP  +%d ALTIN" % [bonus_xp, bonus_gold]
 		message_timer = 3.0
-	if enemies.is_empty() and player_position.y < 66.0:
+	if enemies.is_empty() and not reward_choice_active and player_position.y < 66.0:
 		if room_number >= ROOM_COUNT:
 			victory = true
 			room_message = "ZINDAN TAMAMLANDI"
 		else:
 			room_number += 1
 			_spawn_room()
+
+func _choose_room_reward(choice: int) -> void:
+	if not reward_choice_active:
+		return
+	match choice:
+		0:
+			player_hp = mini(progression.max_hp, player_hp + int(progression.max_hp * 0.42))
+			room_message = "DINLENME: CAN YENILENDI"
+		1:
+			progression.attack_damage += 7
+			room_message = "KESKINLIK: HASAR +7"
+		2:
+			defense += 2
+			progression.max_hp += 12
+			player_hp = mini(progression.max_hp, player_hp + 12)
+			room_message = "KADIM ZIRH: SAVUNMA +2"
+	reward_choice_active = false
+	message_timer = 2.0
+	queue_redraw()
 
 func _draw_main_menu(size: Vector2) -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("#100f12"))
@@ -544,6 +571,17 @@ func _draw() -> void:
 		draw_circle(joystick_origin, JOYSTICK_RADIUS, Color(0.7, 0.7, 0.7, 0.18))
 		draw_circle(joystick_origin + joystick_vector * JOYSTICK_RADIUS, 19.0, Color(0.85, 0.85, 0.85, 0.65))
 
+	if reward_choice_active:
+		draw_rect(Rect2(0, size.y * 0.56, size.x, size.y * 0.44), Color(0.035, 0.03, 0.035, 0.97))
+		draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.62), "ODADAN SONRA BIR GELISIM SEC", HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, Color("#e2c68d"))
+		var labels := ["CAN +42%", "HASAR +7", "SAVUNMA +2 / CAN +12"]
+		var descriptions := ["Yaralarini sar", "Silahini guclendir", "Daha dayanikli ol"]
+		for c in range(3):
+			var rect := Rect2(float(c) * size.x / 3.0 + 8, size.y * 0.68, size.x / 3.0 - 16, size.y * 0.20)
+			draw_rect(rect, Color("#3a3030"))
+			draw_rect(rect, Color("#b28a48"), false, 2.0)
+			draw_string(ThemeDB.fallback_font, Vector2(rect.position.x, rect.position.y + 29), labels[c], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 14, Color("#f0d9b0"))
+			draw_string(ThemeDB.fallback_font, Vector2(rect.position.x, rect.position.y + 52), descriptions[c], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 12, Color("#d4c8b8"))
 	if dialogue_active:
 		draw_rect(Rect2(0, size.y - 156, size.x, 156), Color(0.035, 0.03, 0.035, 0.96))
 		draw_rect(Rect2(18, size.y - 146, size.x - 36, 2), Color("#a63d42"))
