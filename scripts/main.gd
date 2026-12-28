@@ -63,6 +63,7 @@ var character_data := [
 ]
 
 func _ready() -> void:
+	print("DUNGEON_BOOT: main scene _ready entered")
 	# Draw the title screen before creating any generated audio buffers.
 	RenderingServer.set_default_clear_color(Color("#100f12"))
 	game_state = "menu"
@@ -578,13 +579,21 @@ func _draw_character_select(size: Vector2) -> void:
 	draw_rect(Rect2(size.x * 0.30, size.y * 0.87, size.x * 0.40, 48), Color("#71343a"))
 	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.87 + 31), "BU KAHRAMANLA BASLA", HORIZONTAL_ALIGNMENT_CENTER, size.x, 17, Color("#fff0d7"))
 
+func _hide_boot_fallback() -> void:
+	var fallback := get_node_or_null("BootFallback")
+	if fallback != null and fallback.visible:
+		print("DUNGEON_BOOT: main drawing succeeded; hiding fallback screen")
+		fallback.hide()
+
 func _draw() -> void:
 	var size := get_viewport_rect().size
 	if game_state == "menu":
 		_draw_main_menu(size)
+		_hide_boot_fallback()
 		return
 	if game_state == "select":
 		_draw_character_select(size)
+		_hide_boot_fallback()
 		return
 	draw_rect(Rect2(Vector2.ZERO, size), Color("#121214"))
 	for x in range(32, int(size.x), 32):
@@ -672,3 +681,4 @@ func _draw() -> void:
 		var end_text := "YENILDIN - YENIDEN BASLAT" if game_over else "ZINDAN TAMAMLANDI!"
 		draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.5), end_text, HORIZONTAL_ALIGNMENT_CENTER, size.x, 30, Color("#f0d9b0"))
 		draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.5 + 34), "YENIDEN BASLAMAK ICIN DOKUN", HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Color("#d4c8b8"))
+	_hide_boot_fallback()
