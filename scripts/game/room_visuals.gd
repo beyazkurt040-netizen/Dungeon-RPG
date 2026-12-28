@@ -65,7 +65,7 @@ static func _draw_trap_hall(target: CanvasItem, size: Vector2, clock: float) -> 
 
 static func _draw_elite_hall(target: CanvasItem, size: Vector2, clock: float) -> void:
 	for side in [-1.0, 1.0]:
-		var x := size.x * (0.13 if side < 0.0 else 0.87)
+		var x: float = size.x * (0.13 if float(side) < 0.0 else 0.87)
 		target.draw_rect(Rect2(x - 15.0, size.y * 0.22, 30.0, 90.0), Color("#3a2028"))
 		target.draw_rect(Rect2(x - 12.0, size.y * 0.24, 24.0, 82.0), Color("#71343d"))
 		target.draw_colored_polygon(PackedVector2Array([
@@ -73,7 +73,7 @@ static func _draw_elite_hall(target: CanvasItem, size: Vector2, clock: float) ->
 			Vector2(x + 12.0, size.y * 0.24),
 			Vector2(x, size.y * 0.34)
 		]), Color("#c09a67"))
-		var pulse := 0.65 + 0.2 * sin(clock * 2.0 + side)
+		var pulse := 0.65 + 0.2 * sin(clock * 2.0 + float(side))
 		target.draw_circle(Vector2(x, size.y * 0.39), 5.0, Color(0.82, 0.42, 0.28, pulse))
 	target.draw_arc(Vector2(size.x * 0.5, size.y * 0.53), 72.0, PI, TAU, 48, Color("#9b4b4e", 0.52), 3.0)
 	target.draw_line(Vector2(size.x * 0.5 - 54.0, size.y * 0.53), Vector2(size.x * 0.5 + 54.0, size.y * 0.53), Color("#c09a67", 0.45), 2.0)
@@ -86,7 +86,7 @@ static func _draw_altar(target: CanvasItem, size: Vector2, clock: float) -> void
 	target.draw_rect(Rect2(center + Vector2(-49.0, -15.0), Vector2(98.0, 30.0)), Color("#47343a"))
 	target.draw_rect(Rect2(center + Vector2(-42.0, -11.0), Vector2(84.0, 3.0)), Color("#b18b59"))
 	for side in [-1.0, 1.0]:
-		var x := size.x * (0.5 + side * 0.25)
+		var x: float = size.x * (0.5 + float(side) * 0.25)
 		var flame := 5.0 + sin(clock * 7.0 + side) * 2.0
 		target.draw_circle(Vector2(x, size.y * 0.43), 22.0 + flame, Color(0.9, 0.35, 0.12, 0.07))
 		target.draw_colored_polygon(PackedVector2Array([
@@ -104,7 +104,7 @@ static func _draw_corridor(target: CanvasItem, size: Vector2) -> void:
 		target.draw_line(Vector2(size.x * 0.5 - half_width, y), Vector2(size.x * 0.5 + half_width, y), Color("#b29a7a", 0.12), 2.0)
 	for side in [-1.0, 1.0]:
 		for i in range(4):
-			var x := size.x * (0.5 + side * (0.24 + float(i) * 0.055))
+			var x: float = size.x * (0.5 + float(side) * (0.24 + float(i) * 0.055))
 			var y := size.y * (0.31 + float((i * 3) % 5) * 0.105)
 			target.draw_rect(Rect2(Vector2(x, y), Vector2(13.0, 5.0)), Color("#a58a6c", 0.24))
 
