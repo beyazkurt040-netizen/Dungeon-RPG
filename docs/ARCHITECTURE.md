@@ -73,7 +73,7 @@ Aşağıdaki sınıflar bağımsız ve headless test edilebilir modüllerdir; he
 - `DungeonGraph` artık canlı oda akışını yönetiyor: koşu seed’i ile grafik oluşturuluyor; oyuncu girişten başlıyor; oda temizliği sonrası dallı rota seçiyor; hazine odası ritüel anahtarını veriyor ve anahtarlı kısa yol boss hazırlık odasına açılıyor. Oda tipine göre düşman yoğunluğu ve boss odası spawn’ı değişiyor. Oda sahneleri hâlâ tek ana sahnenin kodla çizim sistemi içinde üretiliyor.
 - `EnemyBrain` rol/state seçimi mevcut düşman hareket döngüsünü henüz yönetmiyor.
 - `BossDirector` modeli mevcut son boss'un hasar/AI akışına henüz bağlanmadı.
-- `RelicEngine` ve `LightEconomy` tetikleyicileri henüz oyuncu HUD/oda kuralları ile bağlanmadı.
+- `RelicEngine` artık hazine odasından alınan `echo_step`, `glass_fang`, `golden_heart` kalıntılarını ve ritüel odasından alınan `black_bargain` lanetini dodge/crit/low-HP/room-clear/gold-spend olaylarına bağlıyor. `LightEconomy` koşu yakıtını tutuyor; karanlık kuralındaki odalarda yakıt tüketiyor ve HUD üzerinde ışık yüzdesini gösteriyor. Gerçek karanlık görüş maskesi/aydınlatma shaderı henüz yok.
 - `ObjectPool` altyapısı mevcut hit-effect dizisi ve düşman spawn'larında henüz kullanılmıyor.
 - `SaveService` kalıcı profil API'sidir; mevcut `RunLedger` çağrılarıyla otomatik senkronize edilmedi.
 - ULTRA için katalog imzası var; ayrı shader, animasyon, partikül ve ses varlıkları yok.
