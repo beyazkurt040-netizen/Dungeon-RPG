@@ -192,8 +192,8 @@ func _start_game() -> void:
 	progression = Progression.new()
 	rank_state = RankSystem.create_state(selected_character)
 	dungeon_graph = DungeonGraph.generate(int(Time.get_unix_time_from_system()), 1)
-	current_room_id = "main_1"
-	visited_rooms = {"main_1": true}
+	current_room_id = "entrance"
+	visited_rooms = {"entrance": true}
 	dungeon_keys.clear()
 	path_choice_active = false
 	path_choice_options.clear()
