@@ -13,6 +13,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Cache Godot imports
+        uses: actions/cache@v4
+        with:
+          path: .godot/imported
+          key: ${{ runner.os }}-godot-4.4.1-imports
       - name: Install Godot
         run: |
           wget -q "https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip" -O godot.zip
@@ -22,6 +27,18 @@ jobs:
       - name: Import project resources
         run: Godot_v4.4.1-stable_linux.x86_64 --headless --editor --path . --quit
       - name: Launch main scene in headless smoke test
-        run: Godot_v4.4.1-stable_linux.x86_64 --headless --path . --quit-after 3
+        run: |
+          mkdir -p artifacts
+          set -o pipefail
+          Godot_v4.4.1-stable_linux.x86_64 --headless --path . --quit-after 3 2>&1 | tee artifacts/scene-smoke.log
       - name: Run architecture regression suite
-        run: Godot_v4.4.1-stable_linux.x86_64 --headless --path . --script res://tests/headless_suite.gd
+        run: |
+          set -o pipefail
+          Godot_v4.4.1-stable_linux.x86_64 --headless --path . --script res://tests/headless_suite.gd 2>&1 | tee artifacts/regression.log
+      - name: Upload validation logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-validation-logs
+          path: artifacts/
+          if-no-files-found: ignore
