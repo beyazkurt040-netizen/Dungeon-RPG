@@ -116,7 +116,7 @@ const HERO_VARIANTS := [
  ]
 ]
 
-static func draw_character(target: CanvasItem, center: Vector2, index: int, flash: bool = false) -> void:
+static func draw_character(target: CanvasItem, center: Vector2, index: int, flash: bool = false, mood: String = "KARARLI") -> void:
  var palettes := [
   {"K":Color("#252a32"),"S":Color("#d6c7a8"),"M":Color("#8d969f"),"R":Color("#a73b40"),"B":Color("#343d4b"),"W":Color("#d9d4c8")},
   {"P":Color("#392b48"),"S":Color("#d6b99a"),"K":Color("#302536"),"B":Color("#4c405a"),"W":Color("#d9d4c8"),"R":Color("#a94b67")},
@@ -148,3 +148,24 @@ static func draw_character(target: CanvasItem, center: Vector2, index: int, flas
   4:
    target.draw_arc(center + Vector2(31, -1), 23.0, -1.4, 1.4, 16, Color("#c8b58b"), 4.0)
    target.draw_line(center + Vector2(31, -24), center + Vector2(31, 22), Color("#8a6a45"), 3.0)
+ # Face details change with the hero's current emotion.
+ var eye_color := Color("#fff0cf")
+ var pupil_color := Color("#25212a")
+ target.draw_rect(Rect2(center + Vector2(-10, -19), Vector2(4, 3)), eye_color)
+ target.draw_rect(Rect2(center + Vector2(6, -19), Vector2(4, 3)), eye_color)
+ target.draw_rect(Rect2(center + Vector2(-9, -18), Vector2(2, 2)), pupil_color)
+ target.draw_rect(Rect2(center + Vector2(7, -18), Vector2(2, 2)), pupil_color)
+ match mood:
+  "OFKELI":
+   target.draw_line(center + Vector2(-12, -23), center + Vector2(-5, -21), Color("#35202a"), 2.5)
+   target.draw_line(center + Vector2(5, -21), center + Vector2(12, -23), Color("#35202a"), 2.5)
+   target.draw_line(center + Vector2(-4, -9), center + Vector2(4, -9), Color("#8b343b"), 2.5)
+  "MUTLU":
+   target.draw_arc(center + Vector2(0, -12), 6.0, 0.15, 2.99, 12, Color("#6b3038"), 2.5)
+  "HUZUNLU":
+   target.draw_line(center + Vector2(-12, -21), center + Vector2(-5, -23), Color("#35202a"), 2.5)
+   target.draw_line(center + Vector2(5, -23), center + Vector2(12, -21), Color("#35202a"), 2.5)
+   target.draw_circle(center + Vector2(12, -11), 2.0, Color("#75c8e8"))
+   target.draw_arc(center + Vector2(0, -5), 5.0, 3.3, 6.1, 12, Color("#6b3038"), 2.0)
+  _:
+   target.draw_line(center + Vector2(-4, -9), center + Vector2(4, -9), Color("#6b3038"), 2.0)
