@@ -8,6 +8,7 @@ const ATTACK_COOLDOWN := 0.38
 const DODGE_TIME := 0.22
 const ROOM_COUNT := 5
 const Progression = preload("res://scripts/game/progression.gd")
+const PixelArt = preload("res://scripts/game/pixel_art.gd")
 
 var player_position := Vector2(480, 285)
 var player_direction := Vector2.UP
@@ -181,17 +182,16 @@ func _draw() -> void:
 
 	for enemy in enemies:
 		var p: Vector2 = enemy["pos"]
-		var tint: Color = enemy["tint"]
-		if float(enemy["hit_timer"]) > 0.0:
-			tint = Color("#f2d6a0")
-		var half := 19.0 if enemy["boss"] else 13.0
-		draw_rect(Rect2(p - Vector2(half, half), Vector2.ONE * half * 2.0), tint)
-		draw_rect(Rect2(p.x - half, p.y - half - 9, half * 2.0, 4), Color("#352629"))
-		draw_rect(Rect2(p.x - half, p.y - half - 9, half * 2.0 * float(enemy["hp"]) / float(enemy["max_hp"]), 4), Color("#b94a4a"))
+		var hit := float(enemy["hit_timer"]) > 0.0
+		if enemy["boss"]:
+			PixelArt.draw_boss(self, p, hit)
+		else:
+			PixelArt.draw_skeleton(self, p, hit)
+		var bar_width := 46.0 if enemy["boss"] else 34.0
+		draw_rect(Rect2(p.x - bar_width * 0.5, p.y - 31.0, bar_width, 4), Color("#352629"))
+		draw_rect(Rect2(p.x - bar_width * 0.5, p.y - 31.0, bar_width * float(enemy["hp"]) / float(enemy["max_hp"]), 4), Color("#b94a4a"))
 
-	var player_color := Color("#8d969f") if invulnerable_timer <= 0.0 else Color("#e2d5bd")
-	draw_rect(Rect2(player_position - Vector2(11, 13), Vector2(22, 26)), player_color)
-	draw_line(player_position, player_position + player_direction * 22.0, Color("#a73b40"), 5.0)
+	PixelArt.draw_player(self, player_position, invulnerable_timer > 0.0)
 	if attack_flash > 0.0:
 		draw_arc(player_position + player_direction * 28.0, 42.0, -1.1, 1.1, 18, Color("#e2b65d"), 5.0)
 
