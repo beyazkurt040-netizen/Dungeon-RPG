@@ -3,6 +3,7 @@ class_name PixelArt
 
 const STONE_FLOOR: Texture2D = preload("res://assets/stone_floor.svg")
 const HERO_SHEET: Texture2D = preload("res://assets/hero_sheet.svg")
+const ENEMY_SHEET: Texture2D = preload("res://assets/enemy_sheet.svg")
 
 const PLAYER := [
 	"....KKKK....",
@@ -57,22 +58,19 @@ static func draw_player(target: CanvasItem, center: Vector2, flash: bool = false
 	_draw_sprite(target, center, PLAYER, palette, 4.0)
 
 static func draw_skeleton(target: CanvasItem, center: Vector2, flash: bool = false) -> void:
-	var palette := {
-		"W": Color("#d8cfb5"), "G": Color("#59665b"), "Y": Color("#d6ad58"), "R": Color("#51423d")
-	}
-	if flash:
-		palette["W"] = Color("#fff0cf")
-		palette["G"] = Color("#fff0cf")
-	_draw_sprite(target, center, SKELETON, palette, 4.0)
+	_draw_atlas_creature(target, center, 0, flash)
+
 
 static func draw_boss(target: CanvasItem, center: Vector2, flash: bool = false) -> void:
-	var palette := {
-		"D": Color("#542d35"), "Y": Color("#e2b65d"), "R": Color("#a63d42")
-	}
-	if flash:
-		palette["D"] = Color("#f2d6a0")
-		palette["R"] = Color("#fff0cf")
-	_draw_sprite(target, center, BOSS, palette, 4.0)
+	_draw_atlas_creature(target, center, 5, flash)
+
+
+static func _draw_atlas_creature(target: CanvasItem, center: Vector2, frame: int, flash: bool = false) -> void:
+	var destination := Rect2(center - Vector2(32, 48), Vector2(64, 96))
+	var source := Rect2(Vector2(frame * 64, 0), Vector2(64, 96))
+	target.draw_circle(center + Vector2(0, 37), 22.0, Color(0.008, 0.006, 0.012, 0.55))
+	var tint := Color("#fff0cf") if flash else Color.WHITE
+	target.draw_texture_rect_region(ENEMY_SHEET, destination, source, tint, false)
 
 static func _draw_sprite(target: CanvasItem, center: Vector2, rows: Array, palette: Dictionary, pixel: float) -> void:
 	var width: int = 0
@@ -145,29 +143,19 @@ static func draw_dungeon_floor(target: CanvasItem, size: Vector2, room_type: Str
 		target.draw_circle(Vector2(torch_x - 10, torch_y - 15 - flicker), 2.0, Color(1.0, 0.55, 0.2, 0.65))
 
 static func draw_enemy(target: CanvasItem, center: Vector2, role: String, flash: bool = false, clock: float = 0.0) -> void:
-	draw_skeleton(target, center, flash)
-	var metal := Color("#c5b18b") if not flash else Color("#fff0cf")
+	var frame := 0
 	match role:
-		"bruiser":
-			target.draw_line(center + Vector2(17, 1), center + Vector2(32, -24), Color("#76503a"), 5.0)
-			target.draw_colored_polygon(PackedVector2Array([center + Vector2(25,-29), center + Vector2(40,-32), center + Vector2(35,-15)]), metal)
-		"flanker":
-			target.draw_line(center + Vector2(-17, 1), center + Vector2(-30, -17), Color("#a9b2bb"), 3.0)
-			target.draw_line(center + Vector2(17, 1), center + Vector2(30, -17), Color("#a9b2bb"), 3.0)
-			target.draw_arc(center, 25.0 + sin(clock * 8.0) * 2.0, -2.5, 2.5, 18, Color("#d77b83"), 2.0)
-		"ranged":
-			target.draw_arc(center + Vector2(19, 0), 17.0, -1.5, 1.5, 16, Color("#b68bd9"), 3.0)
-			target.draw_line(center + Vector2(19, -16), center + Vector2(19, 16), Color("#9b7a56"), 2.0)
-			target.draw_circle(center + Vector2(0, -2), 3.0, Color("#c69be8"))
-		"support":
-			target.draw_circle(center + Vector2(0, -22), 7.0, Color("#82c99a", 0.85))
-			target.draw_arc(center, 26.0 + sin(clock * 5.0) * 2.0, 0.0, TAU, 20, Color("#82c99a", 0.65), 2.0)
-		"tank":
-			target.draw_rect(Rect2(center + Vector2(-23, -17), Vector2(12, 30)), Color("#8a7959"))
-			target.draw_rect(Rect2(center + Vector2(11, -17), Vector2(12, 30)), Color("#8a7959"))
-			target.draw_rect(Rect2(center + Vector2(-20, -14), Vector2(6, 23)), Color("#c4ad78"))
-		_:
-			pass
+		"bruiser": frame = 1
+		"flanker": frame = 2
+		"ranged": frame = 0
+		"support": frame = 3
+		"tank": frame = 4
+	_draw_atlas_creature(target, center, frame, flash)
+	if role == "support":
+		var pulse := 1.0 + sin(clock * 4.0) * 0.08
+		target.draw_arc(center, 38.0 * pulse, 0.0, TAU, 32, Color("#82c99a", 0.65), 2.0)
+	elif role == "ranged":
+		target.draw_circle(center + Vector2(25, -32), 5.0 + sin(clock * 5.0), Color("#c69be8", 0.85))
 
 static func draw_boss_crown(target: CanvasItem, center: Vector2, clock: float) -> void:
 	var pulse := sin(clock * 3.0) * 2.0
