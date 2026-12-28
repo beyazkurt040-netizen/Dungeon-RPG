@@ -67,9 +67,9 @@ static func validate(graph: Dictionary) -> Dictionary:
 		if id.is_empty() or id in ids:
 			errors.append("room id missing or duplicated: " + id)
 		ids.append(id)
-	if not graph.get("start", "") in ids:
+	if not (String(graph.get("start", "")) in ids):
 		errors.append("start room missing")
-	if not graph.get("boss", "") in ids:
+	if not (String(graph.get("boss", "")) in ids):
 		errors.append("boss room missing")
 	var adjacency: Dictionary = {}
 	for id in ids:
