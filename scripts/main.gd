@@ -16,6 +16,7 @@ const DungeonGraph = preload("res://scripts/systems/dungeon_graph.gd")
 const RelicEngine = preload("res://scripts/systems/relic_engine.gd")
 const LightEconomy = preload("res://scripts/systems/light_economy.gd")
 const BossDirector = preload("res://scripts/systems/boss_director.gd")
+const EnemyBrain = preload("res://scripts/systems/enemy_brain.gd")
 
 const SFX_SAMPLE_RATE := 22050
 const DIALOGUE := [
@@ -47,6 +48,7 @@ var owned_curses: Array[String] = []
 var light_economy = LightEconomy.new()
 var boss_director = BossDirector.new()
 var boss_stagger_timer := 0.0
+var enemy_spawn_index := 0
 var next_attack_bonus := 0
 var joystick_touch_id := -1
 var joystick_origin := Vector2.ZERO
@@ -398,6 +400,7 @@ func _reset_game() -> void:
 
 func _spawn_room() -> void:
 	enemies.clear()
+	enemy_spawn_index = 0
 	room_reward_paid = false
 	reward_choice_active = false
 	path_choice_active = false
@@ -432,7 +435,10 @@ func _spawn_room() -> void:
 	message_timer = 1.8
 
 func _add_enemy(pos: Vector2, hp: int, speed: float, tint: Color, is_boss: bool) -> void:
-	enemies.append({"pos": pos, "hp": hp, "max_hp": hp, "speed": speed, "tint": tint, "boss": is_boss, "xp": 100 if is_boss else 20, "gold": 50 if is_boss else 5 + room_number * 2, "hit_timer": 0.0, "attack_timer": 0.0, "telegraph_timer": 0.0, "knockback": Vector2.ZERO})
+	var roles := ["bruiser", "flanker", "ranged", "support", "tank"]
+	var role := "boss" if is_boss else roles[enemy_spawn_index % roles.size()]
+	enemy_spawn_index += 1
+	enemies.append({"pos": pos, "hp": hp, "max_hp": hp, "speed": speed, "tint": tint, "boss": is_boss, "role": role, "strafe_side": -1.0 if enemy_spawn_index % 2 == 0 else 1.0, "xp": 100 if is_boss else 20, "gold": 50 if is_boss else 5 + room_number * 2, "hit_timer": 0.0, "attack_timer": 0.0, "telegraph_timer": 0.0, "knockback": Vector2.ZERO})
 
 func _update_enemies(delta: float) -> void:
 	for i in range(enemies.size() - 1, -1, -1):
@@ -457,17 +463,76 @@ func _update_enemies(delta: float) -> void:
 				var chase_speed := float(enemy["speed"]) * (1.0 if boss_ratio > 0.55 else 1.45)
 				enemy_pos += offset.normalized() * chase_speed * delta
 		else:
-			if distance > 30.0:
-				if distance > 0.01:
-					enemy_pos += offset.normalized() * float(enemy["speed"]) * delta
-			elif float(enemy["attack_timer"]) <= 0.0 and invulnerable_timer <= 0.0:
+			var role := String(enemy.get("role", "bruiser"))
+			var ally_needs_support := _nearest_wounded_ally(enemy_pos) >= 0
+			var ai_state := EnemyBrain.choose_state(role, distance, float(enemy["hp"]) / float(enemy["max_hp"]), float(enemy["attack_timer"]), ally_needs_support)
+			match ai_state:
+				EnemyBrain.State.APPROACH:
+					if distance > 0.01:
+						enemy_pos += offset.normalized() * float(enemy["speed"]) * delta
+				EnemyBrain.State.FLANK:
+					if distance > 0.01:
+						var tangent := Vector2(-offset.y, offset.x).normalized() * float(enemy.get("strafe_side", 1.0))
+						var radial := offset.normalized() * (0.65 if distance > 100.0 else -0.25)
+						enemy_pos += (tangent * 0.82 + radial).normalized() * float(enemy["speed"]) * delta
+				EnemyBrain.State.AIM:
+					if distance < 112.0 and distance > 0.01:
+						enemy_pos -= offset.normalized() * float(enemy["speed"]) * 0.65 * delta
+					if distance <= 255.0 and float(enemy["attack_timer"]) <= 0.0 and not was_telegraphing:
+						enemy["telegraph_timer"] = 0.72
+				EnemyBrain.State.SUPPORT:
+					var ally_index := _nearest_wounded_ally(enemy_pos)
+					if ally_index >= 0:
+						var ally: Dictionary = enemies[ally_index]
+						if enemy_pos.distance_to(ally["pos"]) > 46.0:
+							enemy_pos += (ally["pos"] - enemy_pos).normalized() * float(enemy["speed"]) * delta
+						elif float(enemy["attack_timer"]) <= 0.0:
+							ally["hp"] = mini(int(ally["max_hp"]), int(ally["hp"]) + 28)
+							ally["hit_timer"] = 0.25
+							enemies[ally_index] = ally
+							enemy["attack_timer"] = 4.5
+							_spawn_hit_effect(ally["pos"], "+28", Color("#83c99a"))
+					elif distance > 0.01:
+						enemy_pos -= offset.normalized() * float(enemy["speed"]) * 0.7 * delta
+				EnemyBrain.State.TELEGRAPH:
+					if distance > 0.01:
+						enemy_pos += offset.normalized() * float(enemy["speed"]) * 0.35 * delta
+					if not was_telegraphing and float(enemy["attack_timer"]) <= 0.0:
+						enemy["telegraph_timer"] = 0.85
+				EnemyBrain.State.ATTACK:
+					if distance > 0.01:
+						enemy_pos += offset.normalized() * float(enemy["speed"]) * delta
+			if was_telegraphing and float(enemy["telegraph_timer"]) <= 0.0:
+				if role == "ranged":
+					if distance <= 285.0:
+						_apply_player_damage(11)
+						_spawn_hit_effect(player_position, "UZAK VURUS", Color("#c58ee0"))
+				elif role == "tank":
+					if distance <= 94.0:
+						_apply_player_damage(15)
+						_spawn_hit_effect(player_position, "AGIR DARBE", Color("#e0a35f"))
+				enemy["attack_timer"] = 2.1 if role == "tank" else 1.7
+			elif distance <= 32.0 and role in ["bruiser", "flanker"] and float(enemy["attack_timer"]) <= 0.0:
 				_apply_player_damage(8)
-				enemy["attack_timer"] = 1.0
+				enemy["attack_timer"] = 1.1
 		var knockback: Vector2 = enemy.get("knockback", Vector2.ZERO)
 		enemy_pos += knockback * delta
 		enemy["knockback"] = knockback.move_toward(Vector2.ZERO, 520.0 * delta)
 		enemy["pos"] = enemy_pos
 		enemies[i] = enemy
+
+func _nearest_wounded_ally(from_position: Vector2) -> int:
+	var best_index := -1
+	var best_distance := 180.0
+	for ally_index in range(enemies.size()):
+		var ally: Dictionary = enemies[ally_index]
+		if bool(ally.get("boss", false)) or int(ally["hp"]) >= int(ally["max_hp"]):
+			continue
+		var distance := from_position.distance_to(ally["pos"])
+		if distance < best_distance:
+			best_distance = distance
+			best_index = ally_index
+	return best_index
 
 func _apply_player_damage(raw_damage: int) -> void:
 	if invulnerable_timer > 0.0:
