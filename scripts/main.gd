@@ -12,7 +12,6 @@ const Progression = preload("res://scripts/game/progression.gd")
 var player_position := Vector2(480, 285)
 var player_direction := Vector2.UP
 var player_hp := PLAYER_MAX_HP
-var player_max_hp := PLAYER_MAX_HP
 var progression = Progression.new()
 var joystick_touch_id := -1
 var joystick_origin := Vector2.ZERO
@@ -84,9 +83,8 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _reset_game() -> void:
-	player_max_hp = PLAYER_MAX_HP
-	player_hp = progression.max_hp
 	progression = Progression.new()
+	player_hp = progression.max_hp
 	room_number = 1
 	game_over = false
 	victory = false
