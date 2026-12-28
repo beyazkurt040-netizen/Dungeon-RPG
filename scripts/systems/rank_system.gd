@@ -48,9 +48,9 @@ static func get_rank_choices(state: Dictionary, mood: String, seed: int) -> Arra
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	var result: Array[Dictionary] = []
-	var chosen_ids: Array[String] = []
+	var target_count := mini(3, mutations.size())
 	var rare_bonus := 0.18 if mood == "KARARLI" else (0.12 if mood == "MUTLU" else 0.0)
-	while result.size() < mini(3, mutations.size()):
+	while result.size() < target_count:
 		var total_weight := 0.0
 		var weights: Array[float] = []
 		for mutation in mutations:
@@ -70,7 +70,6 @@ static func get_rank_choices(state: Dictionary, mood: String, seed: int) -> Arra
 				break
 		var selected: Dictionary = mutations[selected_index]
 		result.append(selected.duplicate(true))
-		chosen_ids.append(String(selected.get("id", "")))
 		mutations.remove_at(selected_index)
 	return result
 
