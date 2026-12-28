@@ -980,7 +980,7 @@ func _draw() -> void:
 		var hit := float(enemy["hit_timer"]) > 0.0
 		if enemy["boss"]:
 			PixelArt.draw_boss(self, p, hit)
-		PixelArt.draw_boss_crown(self, p, animation_time)
+			PixelArt.draw_boss_crown(self, p, animation_time)
 		else:
 			var role := String(enemy.get("role", "bruiser"))
 			PixelArt.draw_enemy(self, p, role, hit, animation_time)
