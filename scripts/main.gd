@@ -136,7 +136,10 @@ func _try_attack() -> void:
 	for i in range(enemies.size() - 1, -1, -1):
 		var enemy: Dictionary = enemies[i]
 		var offset: Vector2 = enemy["pos"] - player_position
-		if offset.length() <= ATTACK_RANGE and (offset.length() < 0.01 or player_direction.dot(offset.normalized()) > -0.15):
+		var distance := offset.length()
+		# Melee hits only enemies inside the forward-facing attack cone.
+		var in_front := distance > 0.01 and player_direction.dot(offset / distance) >= 0.65
+		if distance <= ATTACK_RANGE and in_front:
 			enemy["hp"] = int(enemy["hp"]) - progression.attack_damage
 			enemy["hit_timer"] = 0.12
 			if int(enemy["hp"]) <= 0:
