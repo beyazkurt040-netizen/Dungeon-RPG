@@ -921,6 +921,14 @@ func _choose_room_reward(choice: int) -> void:
 	_open_dungeon_path_choice()
 	queue_redraw()
 
+func _draw_ui_panel(rect: Rect2, fill: Color, border: Color, accent: Color) -> void:
+	draw_rect(Rect2(rect.position + Vector2(0.0, 4.0), rect.size), Color(0.0, 0.0, 0.0, 0.48))
+	draw_rect(rect, fill)
+	draw_rect(rect, border, false, 2.0)
+	draw_line(rect.position + Vector2(7.0, 3.0), Vector2(rect.end.x - 7.0, rect.position.y + 3.0), Color(accent.r, accent.g, accent.b, 0.72), 2.0)
+	draw_line(rect.position + Vector2(7.0, rect.size.y - 3.0), Vector2(rect.end.x - 7.0, rect.end.y - 3.0), Color(accent.r, accent.g, accent.b, 0.30), 1.0)
+
+
 func _draw_main_menu(size: Vector2) -> void:
 	PixelArt.draw_dungeon_floor(self, size, "combat", menu_time)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.025, 0.018, 0.03, 0.62))
@@ -943,8 +951,7 @@ func _draw_main_menu(size: Vector2) -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.25), "DUNGEON", HORIZONTAL_ALIGNMENT_CENTER, size.x, 48, Color("#d7c39e"))
 	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.25 + 48), "RPG", HORIZONTAL_ALIGNMENT_CENTER, size.x, 38, Color("#a63d42"))
 	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.43), "UNUTULMUS MEZARIN LANETI", HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Color("#a99b8b"))
-	draw_rect(Rect2(size.x * 0.30, size.y * 0.55, size.x * 0.40, 62), Color("#71343a"))
-	draw_rect(Rect2(size.x * 0.30, size.y * 0.55, size.x * 0.40, 62), Color("#d5a96c"), false, 2.0)
+	_draw_ui_panel(Rect2(size.x * 0.30, size.y * 0.55, size.x * 0.40, 62), Color("#71343a"), Color("#d5a96c"), Color("#f0d5a2"))
 	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.55 + 39), "OYUNA BASLA", HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, Color("#fff0d7"))
 	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.80), "SES: " + ("ACIK" if audio_enabled else "KAPALI") + " - SES ICIN DOKUN", HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, Color("#c8b9a7"))
 	draw_string(ThemeDB.fallback_font, Vector2(0, size.y - 18), "5 KAHRAMAN | 10 ZINDAN ODASI | BOSS SAVASLARI", HORIZONTAL_ALIGNMENT_CENTER, size.x, 13, Color("#887c73"))
@@ -963,7 +970,7 @@ func _draw_character_select(size: Vector2) -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.80), "CAN %d   HASAR %d   HIZ %d" % [int(data["hp"]), int(data["damage"]), int(data["speed"])], HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, Color("#d6b778"))
 	draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.08, size.y * 0.47), "<", HORIZONTAL_ALIGNMENT_CENTER, 40, 38, Color("#e2c68d"))
 	draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.88, size.y * 0.47), ">", HORIZONTAL_ALIGNMENT_CENTER, 40, 38, Color("#e2c68d"))
-	draw_rect(Rect2(size.x * 0.30, size.y * 0.87, size.x * 0.40, 48), Color("#71343a"))
+	_draw_ui_panel(Rect2(size.x * 0.30, size.y * 0.87, size.x * 0.40, 48), Color("#71343a"), Color("#d5a96c"), Color("#f0d5a2"))
 	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.87 + 31), "BU KAHRAMANLA BASLA", HORIZONTAL_ALIGNMENT_CENTER, size.x, 17, Color("#fff0d7"))
 
 func _draw_attack_animation(draw_position: Vector2) -> void:
@@ -1091,9 +1098,9 @@ func _draw() -> void:
 	var mood_color := Color("#e88a72") if current_mood == "OFKELI" else (Color("#e9d078") if current_mood == "MUTLU" else (Color("#83b5d0") if current_mood == "HUZUNLU" else Color("#c5c0b4")))
 	draw_string(ThemeDB.fallback_font, Vector2(20, 64), "RUH HALI: %s" % current_mood, HORIZONTAL_ALIGNMENT_LEFT, 240, 14, mood_color)
 	draw_string(ThemeDB.fallback_font, Vector2(20, 82), "ISIK %.0f%%  KALINTI %d  LANET %d" % [light_economy.fuel, owned_relics.size(), owned_curses.size()], HORIZONTAL_ALIGNMENT_LEFT, 300, 12, Color("#d7c38f"))
-	draw_rect(Rect2(size.x - 242, 10, 70, 42), Color("#3b4057"))
-	draw_rect(Rect2(size.x - 164, 10, 70, 42), Color("#59402a"))
-	draw_rect(Rect2(size.x - 86, 10, 70, 42), Color("#394b43"))
+	_draw_ui_panel(Rect2(size.x - 242, 10, 70, 42), Color("#3b4057"), Color("#8b9ac2"), Color("#dce4ff"))
+	_draw_ui_panel(Rect2(size.x - 164, 10, 70, 42), Color("#59402a"), Color("#b28a48"), Color("#f3dfbc"))
+	_draw_ui_panel(Rect2(size.x - 86, 10, 70, 42), Color("#394b43"), Color("#7fa18b"), Color("#e0e8d7"))
 	draw_string(ThemeDB.fallback_font, Vector2(size.x - 240, 36), "ODAK 80XP", HORIZONTAL_ALIGNMENT_CENTER, 68, 11, Color("#dce4ff"))
 	draw_string(ThemeDB.fallback_font, Vector2(size.x - 162, 36), "HASAR 35", HORIZONTAL_ALIGNMENT_CENTER, 68, 12, Color("#f3dfbc"))
 	draw_string(ThemeDB.fallback_font, Vector2(size.x - 84, 36), "SAVUNMA 30", HORIZONTAL_ALIGNMENT_CENTER, 68, 10, Color("#e0e8d7"))
@@ -1119,8 +1126,7 @@ func _draw() -> void:
 		var descriptions := ["Yaralarini sar", "Hasar gucunu artir", "Daha dayanikli ol"]
 		for c in range(labels.size()):
 			var rect := ChoiceLayout.card_rect(size, labels.size(), c)
-			draw_rect(rect, Color("#3a3030"))
-			draw_rect(rect, Color("#b28a48"), false, 2.0)
+			_draw_ui_panel(rect, Color("#3a3030"), Color("#b28a48"), Color("#f0d9b0"))
 			draw_string(ThemeDB.fallback_font, Vector2(rect.position.x, rect.position.y + rect.size.y * 0.42), labels[c], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 14, Color("#f0d9b0"))
 			draw_string(ThemeDB.fallback_font, Vector2(rect.position.x + 4, rect.position.y + rect.size.y * 0.70), descriptions[c], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 8, 12, Color("#d4c8b8"))
 	if path_choice_active:
@@ -1129,8 +1135,7 @@ func _draw() -> void:
 		for path_index in range(path_choice_options.size()):
 			var path_option: Dictionary = path_choice_options[path_index]
 			var path_card := ChoiceLayout.card_rect(size, path_choice_options.size(), path_index)
-			draw_rect(path_card, Color("#342c32"))
-			draw_rect(path_card, Color("#b28a48"), false, 2.0)
+			_draw_ui_panel(path_card, Color("#342c32"), Color("#b28a48"), Color("#f0d9b0"))
 			draw_string(ThemeDB.fallback_font, Vector2(path_card.position.x, path_card.position.y + path_card.size.y * 0.40), String(path_option.get("type", "ROOM")).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, path_card.size.x, 14, Color("#f0d9b0"))
 			draw_string(ThemeDB.fallback_font, Vector2(path_card.position.x, path_card.position.y + path_card.size.y * 0.70), "TEHLIKE %d" % int(path_option.get("danger", 0)), HORIZONTAL_ALIGNMENT_CENTER, path_card.size.x, 12, Color("#d4c8b8"))
 	if rank_choice_active:
@@ -1140,8 +1145,7 @@ func _draw() -> void:
 		for option_index in range(rank_choice_options.size()):
 			var option: Dictionary = rank_choice_options[option_index]
 			var card := ChoiceLayout.card_rect(size, rank_choice_options.size(), option_index)
-			draw_rect(card, Color("#342c32"))
-			draw_rect(card, Color("#b28a48"), false, 2.0)
+			_draw_ui_panel(card, Color("#342c32"), Color("#b28a48"), Color("#f0d9b0"))
 			draw_string(ThemeDB.fallback_font, Vector2(card.position.x + 4, card.position.y + card.size.y * 0.34), String(option.get("name", option.get("id", "EVRIM"))), HORIZONTAL_ALIGNMENT_CENTER, card.size.x - 8, 14, Color("#f0d9b0"))
 			draw_multiline_string(ThemeDB.fallback_font, Vector2(card.position.x + 5, card.position.y + card.size.y * 0.52), String(option.get("tradeoff", option.get("effect", ""))), HORIZONTAL_ALIGNMENT_CENTER, card.size.x - 10, 14, 11, Color("#d4c8b8"))
 	if dialogue_active:
