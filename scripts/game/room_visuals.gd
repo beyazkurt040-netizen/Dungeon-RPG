@@ -56,7 +56,7 @@ static func _draw_trap_hall(target: CanvasItem, size: Vector2, clock: float) -> 
 			var glow := 0.28 + 0.18 * (0.5 + 0.5 * sin(clock * 2.0 + float(column + row * 4)))
 			target.draw_circle(plate.get_center(), 3.0, Color(0.78, 0.24, 0.18, glow))
 	for side in [-1.0, 1.0]:
-		var x := size.x * (0.5 + side * 0.36)
+		var x: float = size.x * (0.5 + float(side) * 0.36)
 		target.draw_line(Vector2(x, size.y * 0.22), Vector2(x, size.y * 0.78), Color("#8e4842", 0.45), 2.0)
 		for i in range(4):
 			var y := size.y * 0.27 + float(i) * size.y * 0.16
@@ -87,7 +87,7 @@ static func _draw_altar(target: CanvasItem, size: Vector2, clock: float) -> void
 	target.draw_rect(Rect2(center + Vector2(-42.0, -11.0), Vector2(84.0, 3.0)), Color("#b18b59"))
 	for side in [-1.0, 1.0]:
 		var x: float = size.x * (0.5 + float(side) * 0.25)
-		var flame := 5.0 + sin(clock * 7.0 + side) * 2.0
+		var flame := 5.0 + sin(clock * 7.0 + float(side)) * 2.0
 		target.draw_circle(Vector2(x, size.y * 0.43), 22.0 + flame, Color(0.9, 0.35, 0.12, 0.07))
 		target.draw_colored_polygon(PackedVector2Array([
 			Vector2(x, size.y * 0.43 - flame * 2.0),
