@@ -267,7 +267,7 @@ func _buy_upgrade(kind: String) -> void:
 			if progression.xp < 80:
 				room_message = "ODAK GELISIMI ICIN 80 XP GEREKLI"
 			else:
-				progression.xp -= 80
+				progression.spend_xp(80)
 				special_power_bonus += 0.15
 				room_message = "ODAK GELISTIRILDI: OZEL YETENEK +15%"
 		_:
