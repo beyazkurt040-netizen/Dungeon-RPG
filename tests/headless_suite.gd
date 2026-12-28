@@ -1,0 +1,72 @@
+extends SceneTree
+
+const RankCatalog = preload("res://scripts/data/rank_catalog.gd")
+const RankSystem = preload("res://scripts/systems/rank_system.gd")
+const DungeonGraph = preload("res://scripts/systems/dungeon_graph.gd")
+const RunLedger = preload("res://scripts/systems/run_ledger.gd")
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	var failures: Array[String] = []
+	_test_character_matrix(failures)
+	_test_dungeon_seeds(failures)
+	_test_run_ledger(failures)
+	if failures.is_empty():
+		print("DUNGEON_TESTS: PASS characters=5 ranks=9 dungeon_seeds=300")
+		quit(0)
+	else:
+		for failure in failures:
+			push_error(failure)
+		quit(1)
+
+func _test_character_matrix(failures: Array[String]) -> void:
+	for character_id in range(5):
+		var profile: Dictionary = RankCatalog.CHARACTERS.get(character_id, {})
+		if profile.is_empty():
+			failures.append("Missing character profile: %d" % character_id)
+			continue
+		if profile.get("branches", []).size() < 3 or profile.get("mutations", []).size() < 3:
+			failures.append("Insufficient branch/mutation pool: %s" % profile.get("id", "unknown"))
+		var state := RankSystem.create_state(character_id)
+		var rank_result := RankSystem.grant_xp(state, 1000000)
+		if RankSystem.rank_name(state) != "APEX" or int(rank_result["rank_ups"]) != 8:
+			failures.append("Rank progression did not reach APEX: %s" % profile.get("id", "unknown"))
+		var choices := RankSystem.get_rank_choices(state, "KARARLI", character_id * 7919 + 31)
+		if choices.size() != 3:
+			failures.append("Rank draft did not return three choices: %s" % profile.get("id", "unknown"))
+		var ids: Array[String] = []
+		for choice in choices:
+			ids.append(String(choice.get("id", "")))
+		if ids.size() != ids.duplicate().size():
+			failures.append("Duplicate mutation choice: %s" % profile.get("id", "unknown"))
+		var branch_id := String(profile["branches"][0]["id"])
+		if not RankSystem.choose_branch(state, branch_id):
+			failures.append("Character branch selection failed: %s" % profile.get("id", "unknown"))
+		if not RankSystem.choose_mutation(state, String(choices[0]["id"]), choices):
+			failures.append("Mutation selection failed: %s" % profile.get("id", "unknown"))
+		var modifiers := RankSystem.combat_modifiers(character_id, "OFKELI", 7)
+		if float(modifiers.get("attack_speed", 0.0)) <= 0.0 or float(modifiers.get("dodge_cancel_window", 0.0)) <= 0.0:
+			failures.append("Invalid combat modifiers: %s" % profile.get("id", "unknown"))
+
+func _test_dungeon_seeds(failures: Array[String]) -> void:
+	for seed_value in range(300):
+		var graph := DungeonGraph.generate(seed_value * 104729 + 17, (seed_value % 8) + 1)
+		var report := DungeonGraph.validate(graph)
+		if not bool(report.get("valid", false)):
+			failures.append("Dungeon seed failed %d: %s" % [seed_value, str(report.get("errors", []))])
+			return
+
+func _test_run_ledger(failures: Array[String]) -> void:
+	var ledger = RunLedger.new()
+	ledger.record_hit(17)
+	ledger.record_hit(23)
+	ledger.record_damage_taken(5)
+	ledger.record_room()
+	ledger.record_kill()
+	ledger.finish(true, "SS")
+	var restored = RunLedger.new()
+	restored.load_from_dictionary(ledger.to_dictionary())
+	if restored.best_combo != 2 or restored.damage_dealt != 40 or restored.rooms_cleared != 1 or restored.highest_rank != "SS":
+		failures.append("Run ledger round-trip failed")
