@@ -262,7 +262,7 @@ func _process(delta: float) -> void:
 	if game_state != "game":
 		queue_redraw()
 		return
-	if dialogue_active:
+	if dialogue_active or reward_choice_active:
 		queue_redraw()
 		return
 	if game_over or victory:
@@ -314,6 +314,9 @@ func _spawn_room() -> void:
 	player_position = Vector2(480, 285)
 	if room_number == ROOM_COUNT:
 		_add_enemy(Vector2(480, 175), 1050, 58.0, Color("#a63d42"), true)
+		_add_enemy(Vector2(340, 190), 210, 42.0, Color("#76505c"), false)
+		_add_enemy(Vector2(620, 190), 210, 42.0, Color("#76505c"), false)
+		_add_enemy(Vector2(480, 340), 260, 36.0, Color("#76505c"), false)
 	else:
 		var count := mini(4 + room_number, 12)
 		for i in range(count):
@@ -336,7 +339,11 @@ func _update_enemies(delta: float) -> void:
 		var distance := offset.length()
 		if distance > (48.0 if enemy["boss"] else 30.0):
 			if distance > 0.01:
-				enemy_pos += offset.normalized() * float(enemy["speed"]) * delta
+				var chase_speed := float(enemy["speed"])
+				if enemy["boss"]:
+					var boss_ratio := float(enemy["hp"]) / float(enemy["max_hp"])
+					chase_speed *= 1.0 if boss_ratio > 0.55 else 1.45
+				enemy_pos += offset.normalized() * chase_speed * delta
 		elif float(enemy["attack_timer"]) <= 0.0 and invulnerable_timer <= 0.0:
 			var damage := 18 if enemy["boss"] else 8
 			player_hp = maxi(0, player_hp - damage)
