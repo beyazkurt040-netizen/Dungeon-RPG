@@ -14,12 +14,37 @@ static func draw_room_details(target: CanvasItem, size: Vector2, room_type: Stri
 			_draw_elite_hall(target, size, clock)
 		"boss_prep":
 			_draw_altar(target, size, clock)
+		"boss":
+			_draw_boss_arena(target, center, clock)
 		"corridor":
 			_draw_corridor(target, size)
 		"treasure":
 			_draw_treasure(target, center, clock)
 		"combat":
 			_draw_combat_debris(target, size, clock)
+
+
+static func _draw_boss_arena(target: CanvasItem, center: Vector2, clock: float) -> void:
+	var pulse := 0.5 + 0.5 * sin(clock * 1.7)
+	target.draw_circle(center, 154.0, Color(0.22, 0.035, 0.045, 0.08 + pulse * 0.035))
+	target.draw_arc(center, 148.0, 0.0, TAU, 72, Color("#a5484d", 0.78), 4.0)
+	target.draw_arc(center, 118.0, 0.0, TAU, 64, Color("#c09a67", 0.48), 2.0)
+	target.draw_arc(center, 78.0, 0.0, TAU, 56, Color("#8f3f4c", 0.62), 3.0)
+	for i in range(12):
+		var angle := TAU * float(i) / 12.0
+		var direction := Vector2.RIGHT.rotated(angle)
+		var outer := center + direction * 148.0
+		var inner := center + direction * 124.0
+		target.draw_line(inner, outer, Color("#d0a36a", 0.58), 3.0)
+		var tip := center + direction * 165.0
+		target.draw_colored_polygon(PackedVector2Array([
+			tip + direction * 8.0,
+			tip + direction.rotated(PI * 0.5) * 5.0,
+			tip - direction * 8.0,
+			tip + direction.rotated(-PI * 0.5) * 5.0
+		]), Color("#9b414a", 0.82))
+	target.draw_circle(center, 34.0 + pulse * 5.0, Color(0.72, 0.12, 0.16, 0.10))
+	target.draw_arc(center, 40.0 + pulse * 3.0, 0.0, TAU, 40, Color("#e0a06a", 0.7), 2.0)
 
 
 static func _draw_ritual(target: CanvasItem, center: Vector2, clock: float) -> void:
@@ -35,15 +60,10 @@ static func _draw_ritual(target: CanvasItem, center: Vector2, clock: float) -> v
 		var inner := center + direction * 58.0
 		target.draw_line(inner, outer, Color("#c09a67", 0.56), 2.0)
 		var point := center + direction * 112.0
-		target.draw_colored_polygon(PackedVector2Array([
-			point + direction * 7.0,
-			point + direction.rotated(PI * 0.5) * 5.0,
-			point - direction * 7.0,
-			point + direction.rotated(-PI * 0.5) * 5.0
-		]), Color("#b34e59", 0.8))
+		target.draw_colored_polygon(PackedVector2Array([point + direction * 7.0, point + direction.rotated(PI * 0.5) * 5.0, point - direction * 7.0, point + direction.rotated(-PI * 0.5) * 5.0]), Color("#b34e59", 0.8))
 	for i in range(5):
 		var angle := clock * 0.24 + TAU * float(i) / 5.0
-		var mote := center + Vector2.RIGHT.rotated(angle) * (126.0 + sin(clock * 1.8 + i) * 5.0)
+		var mote := center + Vector2.RIGHT.rotated(angle) * (126.0 + sin(clock * 1.8 + float(i)) * 5.0)
 		target.draw_circle(mote, 2.0 + pulse, Color("#e5a66e", 0.68))
 
 
@@ -68,11 +88,7 @@ static func _draw_elite_hall(target: CanvasItem, size: Vector2, clock: float) ->
 		var x: float = size.x * (0.13 if float(side) < 0.0 else 0.87)
 		target.draw_rect(Rect2(x - 15.0, size.y * 0.22, 30.0, 90.0), Color("#3a2028"))
 		target.draw_rect(Rect2(x - 12.0, size.y * 0.24, 24.0, 82.0), Color("#71343d"))
-		target.draw_colored_polygon(PackedVector2Array([
-			Vector2(x - 12.0, size.y * 0.24),
-			Vector2(x + 12.0, size.y * 0.24),
-			Vector2(x, size.y * 0.34)
-		]), Color("#c09a67"))
+		target.draw_colored_polygon(PackedVector2Array([Vector2(x - 12.0, size.y * 0.24), Vector2(x + 12.0, size.y * 0.24), Vector2(x, size.y * 0.34)]), Color("#c09a67"))
 		var pulse := 0.65 + 0.2 * sin(clock * 2.0 + float(side))
 		target.draw_circle(Vector2(x, size.y * 0.39), 5.0, Color(0.82, 0.42, 0.28, pulse))
 	target.draw_arc(Vector2(size.x * 0.5, size.y * 0.53), 72.0, PI, TAU, 48, Color("#9b4b4e", 0.52), 3.0)
@@ -89,11 +105,7 @@ static func _draw_altar(target: CanvasItem, size: Vector2, clock: float) -> void
 		var x: float = size.x * (0.5 + float(side) * 0.25)
 		var flame := 5.0 + sin(clock * 7.0 + float(side)) * 2.0
 		target.draw_circle(Vector2(x, size.y * 0.43), 22.0 + flame, Color(0.9, 0.35, 0.12, 0.07))
-		target.draw_colored_polygon(PackedVector2Array([
-			Vector2(x, size.y * 0.43 - flame * 2.0),
-			Vector2(x - 7.0, size.y * 0.43 + 8.0),
-			Vector2(x + 7.0, size.y * 0.43 + 8.0)
-		]), Color("#e77b35"))
+		target.draw_colored_polygon(PackedVector2Array([Vector2(x, size.y * 0.43 - flame * 2.0), Vector2(x - 7.0, size.y * 0.43 + 8.0), Vector2(x + 7.0, size.y * 0.43 + 8.0)]), Color("#e77b35"))
 		target.draw_circle(Vector2(x, size.y * 0.43 + 1.0), 3.0, Color("#ffe0a0"))
 
 
