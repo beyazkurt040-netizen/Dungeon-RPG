@@ -12,12 +12,11 @@ const PixelArt = preload("res://scripts/game/pixel_art.gd")
 
 const SFX_SAMPLE_RATE := 22050
 const DIALOGUE := [
-	{"speaker": "YARALI MUHAFIZ", "text": "Dur... Bir adim daha atma. Taslarin altinda uyuyan seyler var. Adim Arven. Bu mezarin kapisini korumakla gorevliydim."},
-	{"speaker": "ARVEN", "text": "Yillar once Kral Vaelor, halkini korumak icin yeraltinda bir siginak insa ettirdi. Fakat kral olunce siginagi kendi mezarina cevirdi."},
-	{"speaker": "ARVEN", "text": "Mezarin muhafizlari artik emir dinlemiyor. Her odada laneti besleyen bir muhur var. Muhurlari kirarsan taht salonuna giden yol acilacak."},
-	{"speaker": "ARVEN", "text": "Bu kilic benim degil. Onu benden once buraya giren bir gezgin birakti. Sana verecegim. Altin ve tecrube toplarsan demircide guclenebilirsin."},
-	{"speaker": "SEN", "text": "Bu kadar insanin kaybolmasina izin vermeyecegim. Kralin mezarina inecegim."},
-	{"speaker": "ARVEN", "text": "O halde git. Ve unutma... tahtta oturan sey artik Vaelor olmayabilir."}
+	{"speaker": "YARALI MUHAFIZ", "text": "Dur... Ben Arven. Mezara girenlerin cogu geri donmedi."},
+	{"speaker": "ARVEN", "text": "Kral Vaelor'un muhurlu mezari burasi. Muhafizlari artik onu korumuyor; laneti koruyor."},
+	{"speaker": "SEN", "text": "Peki bu laneti nasil durduracagim?"},
+	{"speaker": "ARVEN", "text": "Odalarin muhurlarini kir. Guclenmek icin ganimet topla. Taht salonunda ne oldugunu ben de bilmiyorum."},
+	{"speaker": "SEN", "text": "O zaman daha fazla beklemeyecegim."}
 ]
 
 var player_position := Vector2(480, 285)
@@ -113,8 +112,8 @@ func _make_tone(frequency: float, duration: float, volume: float, looping: bool)
 
 func _make_classical_theme() -> AudioStreamWAV:
 	# Soft procedural rendition of Beethoven's public-domain Moonlight Sonata motif.
-	var notes := [69.30, 103.83, 138.59, 174.61, 207.65, 277.18, 207.65, 174.61,
-		69.30, 103.83, 138.59, 174.61, 207.65, 277.18, 207.65, 174.61]
+	var notes := [69.30, 103.83, 138.59, 164.81, 207.65, 277.18, 329.63, 415.30,
+		69.30, 103.83, 138.59, 164.81, 207.65, 277.18, 329.63, 415.30]
 	var note_length := 0.72
 	var count := int(SFX_SAMPLE_RATE * note_length * notes.size())
 	var data := PackedByteArray()
