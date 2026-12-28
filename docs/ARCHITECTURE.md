@@ -71,11 +71,11 @@ Run data ---> SaveService + RunLedger
 Aşağıdaki sınıflar bağımsız ve headless test edilebilir modüllerdir; henüz canlı savaş/oda akışına tam bağlanmış değildir:
 
 - `DungeonGraph` artık canlı oda akışını yönetiyor: koşu seed’i ile grafik oluşturuluyor; oyuncu girişten başlıyor; oda temizliği sonrası dallı rota seçiyor; hazine odası ritüel anahtarını veriyor ve anahtarlı kısa yol boss hazırlık odasına açılıyor. Oda tipine göre düşman yoğunluğu ve boss odası spawn’ı değişiyor. Oda sahneleri hâlâ tek ana sahnenin kodla çizim sistemi içinde üretiliyor.
-- `EnemyBrain` rol/state seçimi mevcut düşman hareket döngüsünü henüz yönetmiyor.
+- `EnemyBrain` canlı düşman döngüsüne bağlı: bruiser yaklaşır/saldırır; flanker yan açıdan dolaşır; ranged hedefe mesafesini koruyup menzilli telegraph yapar; support yaralı müttefiki iyileştirir; tank ağır saldırı telegraph'ı açar. Her rolün rengi ve saldırı uyarısı savaş alanında çizilir.
 - `BossDirector` artık canlı boss hasarına bağlı: HP eşiklerinde üç faza geçiyor, faza göre halka/çapraz hat/çekirdek saldırısı telegraph ediyor, saldırı öncesi alanı çiziyor ve yeterli stagger yükünde telegraph iptal edilerek kısa sersemletme penceresi açılıyor.
 - `RelicEngine` artık hazine odasından alınan `echo_step`, `glass_fang`, `golden_heart` kalıntılarını ve ritüel odasından alınan `black_bargain` lanetini dodge/crit/low-HP/room-clear/gold-spend olaylarına bağlıyor. `LightEconomy` koşu yakıtını tutuyor; karanlık kuralındaki odalarda yakıt tüketiyor ve HUD üzerinde ışık yüzdesini gösteriyor. Karanlık odalarda oyuncunun meşale yarıçapına göre zemin karartması artık canlı çiziliyor; yakıt azaldıkça görünür alan daralıyor. Bu, shader yerine döşeme bazlı hafif bir maske yaklaşımıdır.
 - `ObjectPool` altyapısı mevcut hit-effect dizisi ve düşman spawn'larında henüz kullanılmıyor.
-- `SaveService` kalıcı profil API'sidir; mevcut `RunLedger` çağrılarıyla otomatik senkronize edilmedi.
+- `RunLedger` artık her vuruşu, öldürmeyi, alınan hasarı ve temizlenen odayı kaydeder. Zafer/yenilgi anında `SaveService` ile son koşu ve toplam koşu/zafer/öldürme/en iyi kombo/en yüksek rank ustalık verileri yedekli profile yazılır. Fiziksel cihazda kapanma/bozulma testi ayrıca gerekir.
 - ULTRA için katalog imzası var; ayrı shader, animasyon, partikül ve ses varlıkları yok.
 - Safe-area/notch ölçümü, haptic cihaz testi, FPS profili ve gerçek cihaz ses dengesi bu headless ortamda kanıtlanamaz.
 - Android preset debug keystore ile imzalanıyor; mağaza/dağıtım için üretim imza anahtarı yapılandırılmış değil.
@@ -85,7 +85,7 @@ Aşağıdaki sınıflar bağımsız ve headless test edilebilir modüllerdir; he
 Yeni mimari değişiklikler ayrı geliştirme dalında ve PR içinde tutulur. Android APK yayın adımı yalnızca main push/tag olayında çalışır; PR doğrulaması Release yayınlamaz. Workflow Godot import, sahne açılışı, regresyon testi, APK export, APK imza doğrulaması ve log artifact adımlarını içerir.
 
 
-## Canlı zindan rota akışı (son entegrasyon)
+## Canlı zindan rota akışı ve savaş AI (son entegrasyon)
 
 ```text
 Giriş
@@ -109,3 +109,12 @@ Kavşak ----- Ana Yol --------------------.
 - Hazine odasına girildiğinde ritüel anahtarı alınır; bu anahtar boss hazırlık odasına kestirme geçişi açar.
 - Her oda temizliğinden sonra önce gelişim ödülü, ardından geçerli komşu rotalar sunulur.
 - Headless regresyon testi dört rota türünü 80 seed üzerinde (320 rota denemesi) boss'a kadar yürütür.
+
+
+## Koşu kaydı ve kalıcı ustalık (son entegrasyon)
+
+- Her koşuda RunLedger başlatılır; seçilen kahraman, seed ve başlangıç zamanı tutulur.
+- Vuruşlar kombo/hasar toplamını, düşman ölümleri kill sayısını, oyuncuya gelen hasar kombo sıfırlamasını ve oda temizliği oda sayısını günceller.
+- Zafer veya yenilgi ekranına geçerken kayıt tek kez tamamlanır.
+- SaveService üzerinden son koşu ve toplam koşu, zafer, öldürme, en iyi kombo ve ulaşılan en yüksek rank profile yazılır; mevcut dosya bir sonraki kayıt öncesinde yedeklenir.
+- Oyun sonu ekranında son koşunun oda, düşman ve rank özeti gösterilir.
