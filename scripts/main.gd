@@ -73,7 +73,7 @@ func _setup_audio() -> void:
 		sound_players[kind] = player
 		if kind == "ambient":
 			player.volume_db = -18.0
-			player.stream = _make_tone(110.0, 4.0, 0.16, true)
+			player.stream = _make_classical_theme()
 			player.play()
 		else:
 			player.volume_db = -9.0
@@ -95,7 +95,9 @@ func _make_tone(frequency: float, duration: float, volume: float, looping: bool)
 		var bend := 1.0 + (0.45 * (1.0 - float(i) / float(sample_count)) if not looping else 0.0)
 		var wave := sin(TAU * frequency * bend * t)
 		if not looping:
-			wave = wave * 0.78 + sin(TAU * frequency * 2.1 * t) * 0.22
+			var transient := sin(TAU * (frequency * 5.3 + 170.0) * t) * exp(-t * 18.0)
+			var grit := sin(TAU * (frequency * 13.7 + 731.0) * t) * exp(-t * 27.0)
+			wave = wave * 0.54 + sin(TAU * frequency * 2.1 * t) * 0.21 + transient * 0.17 + grit * 0.08
 		var sample := int(clampf(wave * envelope * volume, -1.0, 1.0) * 32767.0)
 		samples.encode_s16(i * 2, sample)
 	var stream := AudioStreamWAV.new()
@@ -107,6 +109,32 @@ func _make_tone(frequency: float, duration: float, volume: float, looping: bool)
 		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		stream.loop_begin = 0
 		stream.loop_end = sample_count
+	return stream
+
+func _make_classical_theme() -> AudioStreamWAV:
+	# Soft procedural rendition of Beethoven's public-domain Moonlight Sonata motif.
+	var notes := [69.30, 103.83, 138.59, 174.61, 207.65, 277.18, 207.65, 174.61,
+		69.30, 103.83, 138.59, 174.61, 207.65, 277.18, 207.65, 174.61]
+	var note_length := 0.72
+	var count := int(SFX_SAMPLE_RATE * note_length * notes.size())
+	var data := PackedByteArray()
+	data.resize(count * 2)
+	for i in range(count):
+		var t := float(i) / float(SFX_SAMPLE_RATE)
+		var n := mini(int(t / note_length), notes.size() - 1)
+		var local_t := fposmod(t, note_length)
+		var envelope := exp(-local_t * 2.5) * minf(1.0, local_t * 16.0)
+		var frequency: float = notes[n]
+		var tone := sin(TAU * frequency * t) * 0.68 + sin(TAU * frequency * 2.0 * t) * 0.22 + sin(TAU * frequency * 3.0 * t) * 0.10
+		data.encode_s16(i * 2, int(clampf(tone * envelope * 0.12, -1.0, 1.0) * 32767.0))
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = SFX_SAMPLE_RATE
+	stream.stereo = false
+	stream.data = data
+	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	stream.loop_begin = 0
+	stream.loop_end = count
 	return stream
 
 func _play_sfx(kind: String) -> void:
@@ -531,7 +559,7 @@ func _draw() -> void:
 
 	var bob := sin(animation_time * (13.0 if moving else 3.0)) * (2.0 if moving else 0.8)
 	var draw_position := player_position + Vector2(0, bob)
-	PixelArt.draw_player(self, draw_position, invulnerable_timer > 0.0)
+	PixelArt.draw_character(self, draw_position, selected_character, invulnerable_timer > 0.0)
 	if attack_animation_timer > 0.0:
 		var progress := 1.0 - attack_animation_timer / 0.22
 		var swing_angle := player_direction.angle() + lerpf(-1.15, 1.15, progress)
