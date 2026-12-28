@@ -92,7 +92,8 @@ jobs:
       - name: Export Android APK
         run: Godot_v4.4.1-stable_linux.x86_64 --headless --verbose --path . --export-debug "Android" build/DungeonRPG.apk
       - name: Verify APK signature
-        run: "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose build/DungeonRPG.apk
+        run: |
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose build/DungeonRPG.apk
       - name: Check APK output
         run: test -s build/DungeonRPG.apk
       - name: Upload Android APK artifact
