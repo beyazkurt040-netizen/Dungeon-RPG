@@ -1,6 +1,8 @@
 extends RefCounted
 class_name PixelArt
 
+const STONE_FLOOR: Texture2D = preload("res://assets/stone_floor.svg")
+
 const PLAYER := [
 	"....KKKK....",
 	"...KSSSSK...",
@@ -173,24 +175,8 @@ static func draw_character(target: CanvasItem, center: Vector2, index: int, flas
 
 # Hand-drawn dungeon environment: deterministic stonework, worn seams, pillars and firelight.
 static func draw_dungeon_floor(target: CanvasItem, size: Vector2, room_type: String, clock: float) -> void:
-	var tile_size := 48
-	target.draw_rect(Rect2(Vector2.ZERO, size), Color("#100f13"))
-	for y in range(0, int(size.y) + tile_size, tile_size):
-		for x in range(0, int(size.x) + tile_size, tile_size):
-			var cell := int(x / tile_size) + int(y / tile_size) * 17
-			var shade := float(abs(cell * 37 + 11) % 7) / 100.0
-			var base := Color(0.105 + shade, 0.098 + shade, 0.105 + shade)
-			var rect := Rect2(x, y, tile_size - 2, tile_size - 2)
-			target.draw_rect(rect, base)
-			target.draw_rect(Rect2(x + 3, y + 3, tile_size - 8, 2), Color(0.30, 0.27, 0.25, 0.20))
-			target.draw_line(Vector2(x + 5, y + 8), Vector2(x + 5, y + tile_size - 7), Color(0.025, 0.022, 0.028, 0.65), 2.0)
-			if cell % 5 == 0:
-				target.draw_line(Vector2(x + 15, y + 23), Vector2(x + 24, y + 28), Color("#393238"), 2.0)
-				target.draw_line(Vector2(x + 24, y + 28), Vector2(x + 29, y + 37), Color("#393238"), 1.0)
-			if cell % 9 == 2:
-				target.draw_rect(Rect2(x + 31, y + 12, 4, 3), Color("#51443e"))
-			if cell % 7 == 3:
-				target.draw_rect(Rect2(x + 12, y + 38, 8, 2), Color(0.025, 0.02, 0.025, 0.8))
+	# Seamless illustrated stone atlas replaces the old flat-color grid.
+	target.draw_texture_rect(STONE_FLOOR, Rect2(Vector2.ZERO, size), true)
 	# Outer masonry and inset border.
 	target.draw_rect(Rect2(12, 30, size.x - 24, size.y - 48), Color("#08080b"), false, 10.0)
 	target.draw_rect(Rect2(20, 38, size.x - 40, size.y - 64), Color("#77634e"), false, 2.0)
