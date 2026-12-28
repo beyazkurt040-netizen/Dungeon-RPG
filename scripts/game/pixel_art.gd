@@ -4,6 +4,7 @@ class_name PixelArt
 const STONE_FLOOR: Texture2D = preload("res://assets/stone_floor.svg")
 const HERO_SHEET: Texture2D = preload("res://assets/hero_sheet.svg")
 const ENEMY_SHEET: Texture2D = preload("res://assets/enemy_sheet.svg")
+const RoomVisuals = preload("res://scripts/game/room_visuals.gd")
 
 const PLAYER := [
 	"....KKKK....",
@@ -141,6 +142,8 @@ static func draw_dungeon_floor(target: CanvasItem, size: Vector2, room_type: Str
 		target.draw_colored_polygon(PackedVector2Array([Vector2(torch_x, torch_y - 14 - flicker), Vector2(torch_x - 8, torch_y + 4), Vector2(torch_x + 7, torch_y + 4)]), Color("#e77b35"))
 		target.draw_circle(Vector2(torch_x, torch_y - 3 - flicker * 0.4), 4.0, Color("#ffe0a0"))
 		target.draw_circle(Vector2(torch_x - 10, torch_y - 15 - flicker), 2.0, Color(1.0, 0.55, 0.2, 0.65))
+	# Distinctive floor dressing makes each room type readable before combat starts.
+	RoomVisuals.draw_room_details(target, size, room_type, clock)
 
 static func draw_enemy(target: CanvasItem, center: Vector2, role: String, flash: bool = false, clock: float = 0.0) -> void:
 	var frame := 0
