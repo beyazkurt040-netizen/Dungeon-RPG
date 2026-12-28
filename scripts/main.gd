@@ -13,6 +13,8 @@ const RankSystem = preload("res://scripts/systems/rank_system.gd")
 const MoodEngine = preload("res://scripts/systems/mood_engine.gd")
 const CombatFeedback = preload("res://scripts/systems/combat_feedback.gd")
 const DungeonGraph = preload("res://scripts/systems/dungeon_graph.gd")
+const RelicEngine = preload("res://scripts/systems/relic_engine.gd")
+const LightEconomy = preload("res://scripts/systems/light_economy.gd")
 
 const SFX_SAMPLE_RATE := 22050
 const DIALOGUE := [
@@ -39,6 +41,10 @@ var visited_rooms: Dictionary = {}
 var dungeon_keys: Array[String] = []
 var path_choice_active := false
 var path_choice_options: Array[Dictionary] = []
+var owned_relics: Array[String] = []
+var owned_curses: Array[String] = []
+var light_economy = LightEconomy.new()
+var next_attack_bonus := 0
 var joystick_touch_id := -1
 var joystick_origin := Vector2.ZERO
 var joystick_vector := Vector2.ZERO
@@ -195,6 +201,10 @@ func _start_game() -> void:
 	current_room_id = "entrance"
 	visited_rooms = {"entrance": true}
 	dungeon_keys.clear()
+	owned_relics.clear()
+	owned_curses.clear()
+	light_economy = LightEconomy.new()
+	next_attack_bonus = 0
 	path_choice_active = false
 	path_choice_options.clear()
 	rank_choice_active = false
@@ -216,10 +226,12 @@ func _start_game() -> void:
 func _buy_upgrade(kind: String) -> void:
 	if kind == "weapon" and progression.gold >= 35:
 		progression.gold -= 35
+		_fire_relic_event("on_gold_spend")
 		progression.attack_damage += 5
 		room_message = "SILAH BILEYLENDI: +5 HASAR"
 	elif kind == "armor" and progression.gold >= 30:
 		progression.gold -= 30
+		_fire_relic_event("on_gold_spend")
 		progression.max_hp += 20
 		player_hp = mini(progression.max_hp, player_hp + 20)
 		room_message = "ZIRH GUCLENDI: +20 CAN"
@@ -330,6 +342,8 @@ func _process(delta: float) -> void:
 		queue_redraw()
 		return
 	attack_cooldown = maxf(0.0, attack_cooldown - delta)
+	var in_darkness := String(current_room_data.get("rule", "")) == "darkness"
+	light_economy.tick(delta, in_darkness)
 	combat_feedback.tick(delta)
 	if attack_cooldown <= 0.0 and not combat_feedback.buffered_action.is_empty():
 		if combat_feedback.consume_buffered_action() == "attack":
@@ -432,6 +446,8 @@ func _update_enemies(delta: float) -> void:
 			var mood_guard := 0.25 if current_mood == "HUZUNLU" else 0.0
 			var damage := maxi(1, int(round(float(raw_damage - defense) * (1.0 - mood_guard))))
 			player_hp = maxi(0, player_hp - damage)
+			if player_hp <= int(progression.max_hp * 0.30):
+				next_attack_bonus += _fire_relic_event("on_low_hp")
 			_set_mood("HUZUNLU" if player_hp <= int(progression.max_hp * 0.30) else "OFKELI", 5.0)
 			_spawn_hit_effect(player_position, "-%d" % damage, Color("#ff6b70"))
 			_play_sfx("hurt")
@@ -495,7 +511,12 @@ func _try_attack() -> void:
 				reach = 235.0
 				damage = int(damage * 0.90)
 		if distance <= reach and in_front:
-			_damage_enemy(i, damage, 180.0 if selected_character == 3 else 110.0)
+			var final_damage := damage + next_attack_bonus
+			next_attack_bonus = 0
+			if randf() < 0.10 + float(rank_state.get("rank_index", 0)) * 0.005:
+				final_damage = int(round(float(final_damage) * 1.55)) + _fire_relic_event("on_crit")
+				_spawn_hit_effect(enemy["pos"], "KRITIK", Color("#ffe36e"))
+			_damage_enemy(i, final_damage, 180.0 if selected_character == 3 else 110.0)
 	if selected_character == 2:
 		_play_sfx("magic")
 	if enemies.is_empty():
@@ -599,6 +620,7 @@ func _try_dodge() -> void:
 		var dash_distance := float(dodge_data.get("distance", 110.0)) * 0.28
 		player_position += player_direction.normalized() * dash_distance
 		combat_feedback.add_hit_feedback(0.25, 0.08)
+		_fire_relic_event("on_dodge")
 		_set_mood("KARARLI", 2.5)
 		_play_sfx("dodge")
 
@@ -612,6 +634,7 @@ func _check_room_exit() -> void:
 		var rank_result := RankSystem.grant_xp(rank_state, 45 + room_number * 5)
 		if int(rank_result.get("rank_ups", 0)) > 0:
 			_open_rank_choice()
+		_fire_relic_event("on_room_clear")
 		if gained > 0:
 			player_hp = mini(progression.max_hp, player_hp + 20 * gained)
 		reward_choice_active = true
@@ -619,6 +642,33 @@ func _check_room_exit() -> void:
 		message_timer = 3.0
 	if enemies.is_empty() and not reward_choice_active and not path_choice_active and player_position.y < 66.0:
 		_open_dungeon_path_choice()
+
+func _fire_relic_event(trigger: String) -> int:
+	var bonus_damage := 0
+	var events := RelicEngine.resolve(trigger, owned_relics, owned_curses)
+	for event in events:
+		var effect := String(event.get("effect", ""))
+		var power := int(event.get("power", 0))
+		match effect:
+			"shockwave":
+				for enemy_index in range(enemies.size() - 1, -1, -1):
+					if player_position.distance_to(enemies[enemy_index]["pos"]) <= 112.0:
+						_damage_enemy(enemy_index, power, 210.0)
+			"bonus_damage", "shadow_damage":
+				bonus_damage += power
+			"attack_speed":
+				attack_cooldown = maxf(0.0, attack_cooldown - float(power) / 100.0)
+			"temporary_shield":
+				defense += 1
+			"heal":
+				player_hp = mini(progression.max_hp, player_hp + power)
+			"rank_xp":
+				var rank_result := RankSystem.grant_xp(rank_state, power)
+				if int(rank_result.get("rank_ups", 0)) > 0:
+					_open_rank_choice()
+			"gold_echo":
+				progression.gold += power
+	return bonus_damage
 
 func _open_dungeon_path_choice() -> void:
 	if current_room_id == "boss":
@@ -645,6 +695,15 @@ func _choose_dungeon_path(choice: int) -> void:
 	if String(selected_room.get("key_drop", "")) == "ritual_key" and not ("ritual_key" in dungeon_keys):
 		dungeon_keys.append("ritual_key")
 		room_message = "RITUAL ANAHTARI BULUNDU"
+	if String(selected_room.get("type", "")) == "treasure":
+		for relic_id in ["echo_step", "glass_fang", "golden_heart"]:
+			if not (relic_id in owned_relics):
+				owned_relics.append(relic_id)
+		light_economy.add_fuel(25.0)
+	if String(selected_room.get("type", "")) == "cursed_ritual" and not ("black_bargain" in owned_curses):
+		owned_curses.append("black_bargain")
+		light_economy.base_radius *= 0.75
+		room_message = "KARA PAZAR: LANET ALINDI, RANK XP ARTAR"
 		message_timer = 2.0
 	path_choice_active = false
 	path_choice_options.clear()
@@ -755,6 +814,7 @@ func _draw() -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(20, 44), "CAN %d/%d   LV %d   XP %d/%d   ALTIN %d   ODA %d/%d" % [player_hp, progression.max_hp, progression.level, progression.xp, progression.xp_to_next, progression.gold, room_number, ROOM_COUNT], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#eee4dc"))
 	var mood_color := Color("#e88a72") if current_mood == "OFKELI" else (Color("#e9d078") if current_mood == "MUTLU" else (Color("#83b5d0") if current_mood == "HUZUNLU" else Color("#c5c0b4")))
 	draw_string(ThemeDB.fallback_font, Vector2(20, 64), "RUH HALI: %s" % current_mood, HORIZONTAL_ALIGNMENT_LEFT, 240, 14, mood_color)
+	draw_string(ThemeDB.fallback_font, Vector2(20, 82), "ISIK %.0f%%  KALINTI %d  LANET %d" % [light_economy.fuel, owned_relics.size(), owned_curses.size()], HORIZONTAL_ALIGNMENT_LEFT, 300, 12, Color("#d7c38f"))
 	draw_rect(Rect2(size.x - 164, 10, 70, 42), Color("#59402a"))
 	draw_rect(Rect2(size.x - 86, 10, 70, 42), Color("#394b43"))
 	draw_string(ThemeDB.fallback_font, Vector2(size.x - 162, 36), "SILAH 35", HORIZONTAL_ALIGNMENT_CENTER, 68, 12, Color("#f3dfbc"))
