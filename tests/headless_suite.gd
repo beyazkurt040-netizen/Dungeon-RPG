@@ -11,6 +11,7 @@ const LightEconomy = preload("res://scripts/systems/light_economy.gd")
 const EnemyBrain = preload("res://scripts/systems/enemy_brain.gd")
 const SaveService = preload("res://scripts/systems/save_service.gd")
 const CombatFeedback = preload("res://scripts/systems/combat_feedback.gd")
+const ObjectPool = preload("res://scripts/systems/object_pool.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -22,6 +23,7 @@ func _run() -> void:
 	_test_dungeon_routes(failures)
 	_test_run_ledger(failures)
 	_test_runtime_systems(failures)
+	_test_object_pool(failures)
 	_test_project_inventory(failures)
 	if failures.is_empty():
 		print("DUNGEON_TESTS: PASS characters=5 ranks=9 class_trials=5 dungeon_seeds=300 route_paths=4 runtime_systems=7 enemy_roles=5 inventory=checked")
@@ -220,6 +222,21 @@ func _test_runtime_systems(failures: Array[String]) -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	if FileAccess.file_exists(save_path + ".bak"):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path + ".bak"))
+
+func _test_object_pool(failures: Array[String]) -> void:
+	var pool = ObjectPool.new()
+	root.add_child(pool)
+	pool.configure_data_capacity(2)
+	var first: Dictionary = pool.acquire_data({"text": "HIT", "life": 0.2})
+	var first_id := first.get_instance_id()
+	pool.release_data(first)
+	if not first.is_empty():
+		failures.append("Released pooled effect was not cleared")
+	var reused: Dictionary = pool.acquire_data({"text": "CRIT", "life": 0.4})
+	if reused.get_instance_id() != first_id or String(reused.get("text", "")) != "CRIT":
+		failures.append("Pooled effect dictionary was not reused/reset")
+	pool.release_data(reused)
+	pool.queue_free()
 
 func _test_project_inventory(failures: Array[String]) -> void:
 	var script_paths: Array[String] = []
