@@ -9,6 +9,8 @@ const DODGE_TIME := 0.22
 const ROOM_COUNT := 10
 const Progression = preload("res://scripts/game/progression.gd")
 const PixelArt = preload("res://scripts/game/pixel_art.gd")
+const RankSystem = preload("res://scripts/systems/rank_system.gd")
+const MoodEngine = preload("res://scripts/systems/mood_engine.gd")
 
 const SFX_SAMPLE_RATE := 22050
 const DIALOGUE := [
@@ -23,6 +25,10 @@ var player_position := Vector2(480, 285)
 var player_direction := Vector2.UP
 var player_hp := PLAYER_MAX_HP
 var progression = Progression.new()
+var rank_state: Dictionary = {}
+var rank_choice_active := false
+var rank_choice_mode := "mutation"
+var rank_choice_options: Array[Dictionary] = []
 var joystick_touch_id := -1
 var joystick_origin := Vector2.ZERO
 var joystick_vector := Vector2.ZERO
@@ -174,6 +180,9 @@ func _start_game() -> void:
 	game_state = "game"
 	var data: Dictionary = character_data[selected_character]
 	progression = Progression.new()
+	rank_state = RankSystem.create_state(selected_character)
+	rank_choice_active = false
+	rank_choice_options.clear()
 	progression.max_hp = int(data["hp"])
 	progression.attack_damage = int(data["damage"])
 	player_hp = progression.max_hp
@@ -236,6 +245,13 @@ func _input(event: InputEvent) -> void:
 				selected_character = (selected_character + 1) % character_data.size()
 			queue_redraw()
 		return
+	if rank_choice_active:
+		if event is InputEventScreenTouch and event.pressed:
+			var choice_width := get_viewport_rect().size.x
+			_choose_rank_choice(clampi(int(event.position.x / (choice_width / 3.0)), 0, 2))
+		elif event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_1, KEY_2, KEY_3]:
+			_choose_rank_choice(int(event.keycode - KEY_1))
+		return
 	if reward_choice_active:
 		if event is InputEventScreenTouch and event.pressed:
 			var width := get_viewport_rect().size.x
@@ -284,7 +300,7 @@ func _process(delta: float) -> void:
 	if game_state != "game":
 		queue_redraw()
 		return
-	if dialogue_active or reward_choice_active:
+	if dialogue_active or reward_choice_active or rank_choice_active:
 		queue_redraw()
 		return
 	if game_over or victory:
@@ -407,7 +423,8 @@ func _try_attack() -> void:
 	if attack_cooldown > 0.0 or game_over or victory or reward_choice_active:
 		return
 	var data: Dictionary = character_data[selected_character]
-	attack_cooldown = ATTACK_COOLDOWN * (0.72 if selected_character == 1 else 1.0)
+	var combat_profile := MoodEngine.combat_profile(selected_character, current_mood, int(rank_state.get("rank_index", 0)))
+	attack_cooldown = ATTACK_COOLDOWN * (0.72 if selected_character == 1 else 1.0) / maxf(0.5, float(combat_profile.get("animation_speed", 1.0)))
 	attack_flash = 0.22
 	attack_animation_timer = 0.22
 	_play_sfx("swing")
@@ -417,7 +434,7 @@ func _try_attack() -> void:
 		var distance := offset.length()
 		var in_front := distance > 0.01 and player_direction.dot(offset / distance) >= 0.35
 		var reach := 82.0
-		var damage: int = progression.attack_damage
+		var damage: int = int(round(float(progression.attack_damage) * (1.0 + float(rank_state.get("rank_index", 0)) * 0.025)))
 		if current_mood == "OFKELI":
 			damage = int(round(float(damage) * 1.25))
 		match selected_character:
@@ -490,6 +507,9 @@ func _grant_enemy_rewards(enemy: Dictionary) -> void:
 	if current_mood == "MUTLU":
 		gold_reward = int(round(float(gold_reward) * 1.25))
 	var levels_gained: int = progression.grant_rewards(xp_reward, gold_reward)
+	var rank_result := RankSystem.grant_xp(rank_state, maxi(1, int(xp_reward * 0.35)))
+	if int(rank_result.get("rank_ups", 0)) > 0:
+		_open_rank_choice()
 	room_message = "+%d XP   +%d ALTIN" % [xp_reward, gold_reward]
 	message_timer = 1.5
 	if levels_gained > 0:
@@ -523,6 +543,9 @@ func _check_room_exit() -> void:
 		var bonus_xp := 35 + room_number * 14
 		progression.gold += bonus_gold
 		var gained: int = progression.grant_rewards(bonus_xp, 0)
+		var rank_result := RankSystem.grant_xp(rank_state, 45 + room_number * 5)
+		if int(rank_result.get("rank_ups", 0)) > 0:
+			_open_rank_choice()
 		if gained > 0:
 			player_hp = mini(progression.max_hp, player_hp + 20 * gained)
 		reward_choice_active = true
@@ -669,6 +692,17 @@ func _draw() -> void:
 			draw_rect(rect, Color("#b28a48"), false, 2.0)
 			draw_string(ThemeDB.fallback_font, Vector2(rect.position.x, rect.position.y + 29), labels[c], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 14, Color("#f0d9b0"))
 			draw_string(ThemeDB.fallback_font, Vector2(rect.position.x, rect.position.y + 52), descriptions[c], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 12, Color("#d4c8b8"))
+	if rank_choice_active:
+		draw_rect(Rect2(0, size.y * 0.50, size.x, size.y * 0.50), Color(0.025, 0.02, 0.03, 0.98))
+		var heading := "RANK DALI SEC" if rank_choice_mode == "branch" else "SINIF MUTASYONU SEC"
+		draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.57), heading, HORIZONTAL_ALIGNMENT_CENTER, size.x, 21, Color("#e2c68d"))
+		for option_index in range(mini(3, rank_choice_options.size())):
+			var option: Dictionary = rank_choice_options[option_index]
+			var card := Rect2(float(option_index) * size.x / 3.0 + 8, size.y * 0.64, size.x / 3.0 - 16, size.y * 0.27)
+			draw_rect(card, Color("#342c32"))
+			draw_rect(card, Color("#b28a48"), false, 2.0)
+			draw_string(ThemeDB.fallback_font, Vector2(card.position.x, card.position.y + 28), String(option.get("name", option.get("id", "EVRIM"))), HORIZONTAL_ALIGNMENT_CENTER, card.size.x, 14, Color("#f0d9b0"))
+			draw_multiline_string(ThemeDB.fallback_font, Vector2(card.position.x + 5, card.position.y + 52), String(option.get("tradeoff", option.get("effect", ""))), HORIZONTAL_ALIGNMENT_CENTER, card.size.x - 10, 15, 11, Color("#d4c8b8"))
 	if dialogue_active:
 		draw_rect(Rect2(0, size.y - 156, size.x, 156), Color(0.035, 0.03, 0.035, 0.96))
 		draw_rect(Rect2(18, size.y - 146, size.x - 36, 2), Color("#a63d42"))
@@ -693,3 +727,29 @@ func _apply_hide_boot_fallback() -> void:
 	var fallback := get_node_or_null("BootFallback")
 	if fallback != null:
 		fallback.hide()
+
+
+func _open_rank_choice() -> void:
+	var profile := RankSystem.character_profile(selected_character)
+	if String(rank_state.get("branch_id", "")).is_empty():
+		rank_choice_mode = "branch"
+		rank_choice_options = profile.get("branches", []).duplicate(true)
+	else:
+		rank_choice_mode = "mutation"
+		rank_choice_options = RankSystem.get_rank_choices(rank_state, current_mood, randi())
+	rank_choice_active = not rank_choice_options.is_empty()
+	queue_redraw()
+
+func _choose_rank_choice(choice: int) -> void:
+	if not rank_choice_active or choice < 0 or choice >= rank_choice_options.size():
+		return
+	var selected: Dictionary = rank_choice_options[choice]
+	if rank_choice_mode == "branch":
+		RankSystem.choose_branch(rank_state, String(selected.get("id", "")))
+	else:
+		RankSystem.choose_mutation(rank_state, String(selected.get("id", "")), rank_choice_options)
+	rank_choice_active = false
+	rank_choice_options.clear()
+	room_message = "RANK EVRIMI: " + String(selected.get("name", selected.get("id", "")))
+	message_timer = 2.5
+	queue_redraw()
