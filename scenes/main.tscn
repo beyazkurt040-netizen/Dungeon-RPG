@@ -4,3 +4,27 @@
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
+
+[node name="BootFallback" type="CanvasLayer" parent="."]
+layer = -1
+
+[node name="Background" type="ColorRect" parent="BootFallback"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.055, 0.047, 0.055, 1)
+
+[node name="BootLabel" type="Label" parent="BootFallback/Background"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = 24.0
+offset_right = -24.0
+offset_bottom = -24.0
+theme_override_font_sizes/font_size = 30
+text = "DUNGEON RPG\n\nOYUN BASLATILIYOR...\n\nBu ekran gorunuyorsa ana oyun cizim asamasi tamamlanamadi."
+horizontal_alignment = 1
+vertical_alignment = 1
