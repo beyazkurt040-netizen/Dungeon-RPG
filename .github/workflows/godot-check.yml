@@ -19,5 +19,7 @@ jobs:
           unzip -q godot.zip -d godot-bin
           chmod +x godot-bin/Godot_v4.4.1-stable_linux.x86_64
           echo "$PWD/godot-bin" >> "$GITHUB_PATH"
-      - name: Import and validate project
+      - name: Import project resources
         run: Godot_v4.4.1-stable_linux.x86_64 --headless --editor --path . --quit
+      - name: Launch main scene in headless smoke test
+        run: Godot_v4.4.1-stable_linux.x86_64 --headless --path . --quit-after 3
