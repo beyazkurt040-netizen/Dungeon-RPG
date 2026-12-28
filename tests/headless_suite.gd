@@ -30,6 +30,7 @@ func _run() -> void:
 		quit(1)
 
 func _test_character_matrix(failures: Array[String]) -> void:
+	var all_mutation_ids: Dictionary = {}
 	for character_id in range(5):
 		var profile: Dictionary = RankCatalog.CHARACTERS.get(character_id, {})
 		if profile.is_empty():
@@ -37,6 +38,11 @@ func _test_character_matrix(failures: Array[String]) -> void:
 			continue
 		if profile.get("branches", []).size() < 3 or profile.get("mutations", []).size() < 3:
 			failures.append("Insufficient branch/mutation pool: %s" % profile.get("id", "unknown"))
+		for mutation in profile.get("mutations", []):
+			var mutation_id := String(mutation.get("id", ""))
+			if all_mutation_ids.has(mutation_id):
+				failures.append("Mutation pool collision: " + mutation_id)
+			all_mutation_ids[mutation_id] = true
 		var state := RankSystem.create_state(character_id)
 		var rank_result := RankSystem.grant_xp(state, 1000000)
 		if RankSystem.rank_name(state) != "APEX" or int(rank_result["rank_ups"]) != 8:
@@ -65,9 +71,23 @@ func _test_dungeon_seeds(failures: Array[String]) -> void:
 	for seed_value in range(300):
 		var graph := DungeonGraph.generate(seed_value * 104729 + 17, (seed_value % 8) + 1)
 		var report := DungeonGraph.validate(graph)
+		var duplicate := DungeonGraph.generate(seed_value * 104729 + 17, (seed_value % 8) + 1)
+		if JSON.stringify(graph) != JSON.stringify(duplicate):
+			failures.append("Dungeon seed is not deterministic: %d" % seed_value)
+			return
 		if not bool(report.get("valid", false)):
 			failures.append("Dungeon seed failed %d: %s" % [seed_value, str(report.get("errors", []))])
 			return
+	var sample := DungeonGraph.generate(77)
+	var locked_edge: Dictionary = {}
+	for edge in sample.get("edges", []):
+		if bool(edge.get("locked", false)):
+			locked_edge = edge
+			break
+	if locked_edge.is_empty() or DungeonGraph.can_traverse(locked_edge, []) or not DungeonGraph.can_traverse(locked_edge, ["ritual_key"]):
+		failures.append("Dungeon key/lock traversal failed")
+	if not DungeonGraph.BIOME_PROFILES.has(String(sample.get("biome", ""))):
+		failures.append("Dungeon biome profile missing")
 
 func _test_run_ledger(failures: Array[String]) -> void:
 	var ledger = RunLedger.new()
