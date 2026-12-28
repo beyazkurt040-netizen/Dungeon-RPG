@@ -63,11 +63,18 @@ var character_data := [
 ]
 
 func _ready() -> void:
+	# Draw the title screen before creating any generated audio buffers.
 	RenderingServer.set_default_clear_color(Color("#100f12"))
+	game_state = "menu"
 	set_process(true)
 	set_process_input(true)
-	_setup_audio()
 	queue_redraw()
+	_initialize_audio_after_first_frame()
+
+func _initialize_audio_after_first_frame() -> void:
+	await get_tree().process_frame
+	await get_tree().create_timer(0.8).timeout
+	_setup_audio()
 
 func _setup_audio() -> void:
 	for kind in ["swing", "hit", "hurt", "dodge", "ambient"]:
@@ -213,7 +220,7 @@ func _input(event: InputEvent) -> void:
 			if event.keycode in [KEY_ENTER, KEY_SPACE]:
 				if game_state == "menu":
 					game_state = "select"
-				else:
+				elif game_state == "select":
 					_start_game()
 			elif game_state == "select" and event.keycode in [KEY_LEFT, KEY_A]:
 				selected_character = (selected_character + character_data.size() - 1) % character_data.size()
