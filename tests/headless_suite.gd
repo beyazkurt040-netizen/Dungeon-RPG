@@ -12,6 +12,8 @@ const EnemyBrain = preload("res://scripts/systems/enemy_brain.gd")
 const SaveService = preload("res://scripts/systems/save_service.gd")
 const CombatFeedback = preload("res://scripts/systems/combat_feedback.gd")
 const ObjectPool = preload("res://scripts/systems/object_pool.gd")
+const ChoiceLayout = preload("res://scripts/systems/choice_layout.gd")
+const Progression = preload("res://scripts/game/progression.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -19,6 +21,7 @@ func _initialize() -> void:
 func _run() -> void:
 	var failures: Array[String] = []
 	_test_character_matrix(failures)
+	_test_choice_layout_and_xp_spending(failures)
 	_test_dungeon_seeds(failures)
 	_test_dungeon_routes(failures)
 	_test_run_ledger(failures)
@@ -32,6 +35,34 @@ func _run() -> void:
 		for failure in failures:
 			push_error(failure)
 		quit(1)
+
+func _test_choice_layout_and_xp_spending(failures: Array[String]) -> void:
+	var viewport := Vector2(960.0, 540.0)
+	for option_count in range(1, 7):
+		var rects: Array[Rect2] = []
+		for option_index in range(option_count):
+			var rect := ChoiceLayout.card_rect(viewport, option_count, option_index)
+			if rect.size.x <= 0.0 or rect.size.y <= 0.0:
+				failures.append("Choice card has invalid dimensions: count=%d index=%d" % [option_count, option_index])
+				continue
+			if ChoiceLayout.index_at(viewport, option_count, rect.get_center()) != option_index:
+				failures.append("Choice hit target mismatch: count=%d index=%d" % [option_count, option_index])
+			for previous in rects:
+				if rect.intersects(previous):
+					failures.append("Choice cards overlap: count=%d" % option_count)
+			rects.append(rect)
+	if ChoiceLayout.index_at(viewport, 6, Vector2.ZERO) != -1:
+		failures.append("Choice hit test accepted a point outside every card")
+
+	var progression = Progression.new()
+	progression.xp = 120
+	if not progression.spend_xp(80) or progression.xp != 40:
+		failures.append("XP purchase did not deduct the exact cost")
+	if progression.spend_xp(80) or progression.xp != 40:
+		failures.append("XP purchase allowed an unaffordable purchase")
+	if not progression.spend_xp(0):
+		failures.append("Zero-cost XP transaction should be valid")
+
 
 func _test_character_matrix(failures: Array[String]) -> void:
 	var all_mutation_ids: Dictionary = {}
