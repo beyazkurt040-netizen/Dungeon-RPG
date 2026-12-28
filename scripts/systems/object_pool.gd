@@ -43,3 +43,24 @@ func _clear_pool() -> void:
 			item.queue_free()
 	active.clear()
 	available.clear()
+
+var data_capacity: int = 256
+var available_data: Array[Dictionary] = []
+
+func configure_data_capacity(pool_capacity: int = 256) -> void:
+	data_capacity = maxi(1, pool_capacity)
+	while available_data.size() > data_capacity:
+		available_data.pop_back()
+
+func acquire_data(values: Dictionary = {}) -> Dictionary:
+	var item: Dictionary = available_data.pop_back() if not available_data.is_empty() else {}
+	item.clear()
+	for key in values:
+		item[key] = values[key]
+	return item
+
+func release_data(item: Dictionary) -> void:
+	if item.is_empty() or available_data.size() >= data_capacity:
+		return
+	item.clear()
+	available_data.append(item)
