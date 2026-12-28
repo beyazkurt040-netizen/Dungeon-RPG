@@ -680,3 +680,15 @@ func _draw() -> void:
 		var end_text := "YENILDIN - YENIDEN BASLAT" if game_over else "ZINDAN TAMAMLANDI!"
 		draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.5), end_text, HORIZONTAL_ALIGNMENT_CENTER, size.x, 30, Color("#f0d9b0"))
 		draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.5 + 34), "YENIDEN BASLAMAK ICIN DOKUN", HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Color("#d4c8b8"))
+
+
+func _hide_boot_fallback() -> void:
+	var fallback := get_node_or_null("BootFallback")
+	if fallback != null and fallback.visible:
+		call_deferred("_apply_hide_boot_fallback")
+
+
+func _apply_hide_boot_fallback() -> void:
+	var fallback := get_node_or_null("BootFallback")
+	if fallback != null:
+		fallback.hide()
