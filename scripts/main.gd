@@ -510,6 +510,9 @@ func _damage_enemy(index: int, amount: int, force: float) -> void:
 			message_timer = 2.0
 		if bool(boss_result.get("stagger_ready", false)) and boss_director.consume_stagger():
 			boss_stagger_timer = 1.8
+			enemy["telegraph_timer"] = 0.0
+			boss_director.telegraph = ""
+			boss_director.telegraph_left = 0.0
 			room_message = "BOSS SARSILDI! SALDIRI FIRSATI"
 			message_timer = 1.8
 	combat_feedback.add_hit_feedback(float(amount) / 55.0)
