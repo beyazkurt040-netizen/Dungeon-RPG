@@ -45,6 +45,10 @@ static func character_profile(character_id: int) -> Dictionary:
 static func get_rank_choices(state: Dictionary, mood: String, seed: int) -> Array[Dictionary]:
 	var profile := character_profile(int(state.get("character_id", 0)))
 	var mutations: Array = profile.get("mutations", []).duplicate(true)
+	var owned: Array = state.get("mutations", [])
+	for i in range(mutations.size() - 1, -1, -1):
+		if String(mutations[i].get("id", "")) in owned:
+			mutations.remove_at(i)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	var result: Array[Dictionary] = []
@@ -114,3 +118,21 @@ static func combat_modifiers(character_id: int, mood: String, rank_index: int) -
 		"resource_name": String(profile.get("resource", "Odak")),
 		"resource_max": int(profile.get("resource_max", 100))
 	}
+
+
+static func evaluate_trial(state: Dictionary, stats: Dictionary) -> bool:
+	var profile := character_profile(int(state.get("character_id", 0)))
+	var trial: Dictionary = profile.get("trial", {})
+	if trial.is_empty():
+		return false
+	var trial_id := String(trial.get("id", ""))
+	var completed: Array = state.get("completed_trials", [])
+	if trial_id in completed:
+		return true
+	var stat_key := String(trial.get("stat", ""))
+	var required := int(trial.get("required", 1))
+	if int(stats.get(stat_key, 0)) < required:
+		return false
+	completed.append(trial_id)
+	state["completed_trials"] = completed
+	return true
