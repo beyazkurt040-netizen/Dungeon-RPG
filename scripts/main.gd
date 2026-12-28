@@ -20,6 +20,7 @@ const EnemyBrain = preload("res://scripts/systems/enemy_brain.gd")
 const SaveService = preload("res://scripts/systems/save_service.gd")
 const RunLedger = preload("res://scripts/systems/run_ledger.gd")
 const ObjectPool = preload("res://scripts/systems/object_pool.gd")
+const ChoiceLayout = preload("res://scripts/systems/choice_layout.gd")
 
 const SFX_SAMPLE_RATE := 22050
 const DIALOGUE := [
@@ -80,6 +81,7 @@ var selected_character := 0
 var room_reward_paid := false
 var reward_choice_active := false
 var special_cooldown := 0.0
+var special_power_bonus := 1.0
 var defense := 0
 var total_kills := 0
 var menu_time := 0.0
@@ -222,6 +224,7 @@ func _start_game() -> void:
 	owned_curses.clear()
 	light_economy = LightEconomy.new()
 	next_attack_bonus = 0
+	special_power_bonus = 1.0
 	path_choice_active = false
 	path_choice_options.clear()
 	rank_choice_active = false
@@ -241,19 +244,34 @@ func _start_game() -> void:
 	_spawn_room()
 
 func _buy_upgrade(kind: String) -> void:
-	if kind == "weapon" and progression.gold >= 35:
-		progression.gold -= 35
-		_fire_relic_event("on_gold_spend")
-		progression.attack_damage += 5
-		room_message = "SILAH BILEYLENDI: +5 HASAR"
-	elif kind == "armor" and progression.gold >= 30:
-		progression.gold -= 30
-		_fire_relic_event("on_gold_spend")
-		progression.max_hp += 20
-		player_hp = mini(progression.max_hp, player_hp + 20)
-		room_message = "ZIRH GUCLENDI: +20 CAN"
-	else:
-		room_message = "YETERSIZ ALTIN"
+	match kind:
+		"damage":
+			if progression.gold < 35:
+				room_message = "HASAR GELISIMI ICIN 35 ALTIN GEREKLI"
+			else:
+				progression.gold -= 35
+				_fire_relic_event("on_gold_spend")
+				progression.attack_damage += 5
+				room_message = "HASAR GELISTIRILDI: +5"
+		"armor":
+			if progression.gold < 30:
+				room_message = "SAVUNMA GELISIMI ICIN 30 ALTIN GEREKLI"
+			else:
+				progression.gold -= 30
+				_fire_relic_event("on_gold_spend")
+				progression.max_hp += 20
+				player_hp = mini(progression.max_hp, player_hp + 20)
+				defense += 1
+				room_message = "SAVUNMA GELISTIRILDI: +20 CAN / +1 SAVUNMA"
+		"focus":
+			if progression.xp < 80:
+				room_message = "ODAK GELISIMI ICIN 80 XP GEREKLI"
+			else:
+				progression.xp -= 80
+				special_power_bonus += 0.15
+				room_message = "ODAK GELISTIRILDI: OZEL YETENEK +15%"
+		_:
+			room_message = "GECERSIZ GELISIM"
 	message_timer = 2.0
 	queue_redraw()
 
@@ -292,22 +310,28 @@ func _input(event: InputEvent) -> void:
 		return
 	if rank_choice_active:
 		if event is InputEventScreenTouch and event.pressed:
-			var choice_width := get_viewport_rect().size.x
-			_choose_rank_choice(clampi(int(event.position.x / (choice_width / 3.0)), 0, 2))
+			var size := get_viewport_rect().size
+			var selected := ChoiceLayout.index_at(size, rank_choice_options.size(), event.position)
+			if selected >= 0:
+				_choose_rank_choice(selected)
 		elif event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_1, KEY_2, KEY_3]:
 			_choose_rank_choice(int(event.keycode - KEY_1))
 		return
 	if path_choice_active:
 		if event is InputEventScreenTouch and event.pressed:
-			var path_width := get_viewport_rect().size.x
-			_choose_dungeon_path(clampi(int(event.position.x / (path_width / 3.0)), 0, 2))
-		elif event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_1, KEY_2, KEY_3]:
+			var size := get_viewport_rect().size
+			var selected := ChoiceLayout.index_at(size, path_choice_options.size(), event.position)
+			if selected >= 0:
+				_choose_dungeon_path(selected)
+		elif event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]:
 			_choose_dungeon_path(int(event.keycode - KEY_1))
 		return
 	if reward_choice_active:
 		if event is InputEventScreenTouch and event.pressed:
-			var width := get_viewport_rect().size.x
-			_choose_room_reward(clampi(int(event.position.x / (width / 3.0)), 0, 2))
+			var size := get_viewport_rect().size
+			var selected := ChoiceLayout.index_at(size, 3, event.position)
+			if selected >= 0:
+				_choose_room_reward(selected)
 		elif event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_1, KEY_2, KEY_3]:
 			_choose_room_reward(int(event.keycode - KEY_1))
 		return
@@ -326,9 +350,11 @@ func _input(event: InputEvent) -> void:
 				joystick_touch_id = event.index
 				joystick_origin = event.position
 				joystick_vector = Vector2.ZERO
-			elif event.position.x > screen_size.x - 160.0 and event.position.y < 70.0:
-				if event.position.x < screen_size.x - 80.0:
-					_buy_upgrade("weapon")
+			elif event.position.x > screen_size.x - 250.0 and event.position.y < 60.0:
+				if event.position.x < screen_size.x - 164.0:
+					_buy_upgrade("focus")
+				elif event.position.x < screen_size.x - 86.0:
+					_buy_upgrade("damage")
 				else:
 					_buy_upgrade("armor")
 			elif event.position.x > screen_size.x * 0.68:
@@ -674,14 +700,14 @@ func _use_special() -> void:
 					target_index = i
 			if target_index >= 0:
 				player_position = enemies[target_index]["pos"] - player_direction * 28.0
-				_damage_enemy(target_index, int(progression.attack_damage * 2.1), 260.0)
+				_damage_enemy(target_index, int(progression.attack_damage * 2.1 * special_power_bonus), 260.0)
 			room_message = "KIZIL GOLGE: ARKA KESIK"
 		1:
 			var volley_hits := 0
 			for i in range(enemies.size() - 1, -1, -1):
 				var offset: Vector2 = enemies[i]["pos"] - player_position
 				if volley_hits < 3 and offset.length() < 285.0 and player_direction.dot(offset.normalized()) > 0.25:
-					_damage_enemy(i, int(progression.attack_damage * 1.45), 180.0)
+					_damage_enemy(i, int(progression.attack_damage * 1.45 * special_power_bonus), 180.0)
 					volley_hits += 1
 			room_message = "PRIZMA: UC ATIŞLIK YAYLIM"
 		2:
@@ -689,18 +715,18 @@ func _use_special() -> void:
 			player_hp = mini(progression.max_hp, player_hp + 12)
 			for i in range(enemies.size() - 1, -1, -1):
 				if enemies[i]["pos"].distance_to(player_position) < 112.0:
-					_damage_enemy(i, int(progression.attack_damage * 1.25), 220.0)
+					_damage_enemy(i, int(progression.attack_damage * 1.25 * special_power_bonus), 220.0)
 			room_message = "KINETIK SIPER: KARSI SARSINTI"
 		3:
 			for i in range(enemies.size() - 1, -1, -1):
 				if enemies[i]["pos"].distance_to(player_position) < 175.0:
-					_damage_enemy(i, int(progression.attack_damage * 2.4), 420.0)
+					_damage_enemy(i, int(progression.attack_damage * 2.4 * special_power_bonus), 420.0)
 			room_message = "TITAN DARBE: YER SARSINTISI"
 		4:
 			var chain_hits := 0
 			for i in range(enemies.size() - 1, -1, -1):
 				if chain_hits < 4 and enemies[i]["pos"].distance_to(player_position) < 245.0:
-					_damage_enemy(i, int(progression.attack_damage * 1.75), 190.0)
+					_damage_enemy(i, int(progression.attack_damage * 1.75 * special_power_bonus), 190.0)
 					chain_hits += 1
 			room_message = "HIPER REZONANS: ZINCIR REAKSIYONU"
 	message_timer = 2.0
@@ -1066,10 +1092,12 @@ func _draw() -> void:
 	var mood_color := Color("#e88a72") if current_mood == "OFKELI" else (Color("#e9d078") if current_mood == "MUTLU" else (Color("#83b5d0") if current_mood == "HUZUNLU" else Color("#c5c0b4")))
 	draw_string(ThemeDB.fallback_font, Vector2(20, 64), "RUH HALI: %s" % current_mood, HORIZONTAL_ALIGNMENT_LEFT, 240, 14, mood_color)
 	draw_string(ThemeDB.fallback_font, Vector2(20, 82), "ISIK %.0f%%  KALINTI %d  LANET %d" % [light_economy.fuel, owned_relics.size(), owned_curses.size()], HORIZONTAL_ALIGNMENT_LEFT, 300, 12, Color("#d7c38f"))
+	draw_rect(Rect2(size.x - 242, 10, 70, 42), Color("#3b4057"))
 	draw_rect(Rect2(size.x - 164, 10, 70, 42), Color("#59402a"))
 	draw_rect(Rect2(size.x - 86, 10, 70, 42), Color("#394b43"))
-	draw_string(ThemeDB.fallback_font, Vector2(size.x - 162, 36), "SILAH 35", HORIZONTAL_ALIGNMENT_CENTER, 68, 12, Color("#f3dfbc"))
-	draw_string(ThemeDB.fallback_font, Vector2(size.x - 84, 36), "ZIRH 30", HORIZONTAL_ALIGNMENT_CENTER, 68, 12, Color("#e0e8d7"))
+	draw_string(ThemeDB.fallback_font, Vector2(size.x - 240, 36), "ODAK 80XP", HORIZONTAL_ALIGNMENT_CENTER, 68, 11, Color("#dce4ff"))
+	draw_string(ThemeDB.fallback_font, Vector2(size.x - 162, 36), "HASAR 35", HORIZONTAL_ALIGNMENT_CENTER, 68, 12, Color("#f3dfbc"))
+	draw_string(ThemeDB.fallback_font, Vector2(size.x - 84, 36), "SAVUNMA 30", HORIZONTAL_ALIGNMENT_CENTER, 68, 10, Color("#e0e8d7"))
 	if message_timer > 0.0 or enemies.is_empty():
 		draw_string(ThemeDB.fallback_font, Vector2(250, 30), room_message, HORIZONTAL_ALIGNMENT_CENTER, 460, 16, Color("#e2c68d"))
 
@@ -1089,34 +1117,34 @@ func _draw() -> void:
 		draw_rect(Rect2(0, size.y * 0.56, size.x, size.y * 0.44), Color(0.035, 0.03, 0.035, 0.97))
 		draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.62), "ODADAN SONRA BIR GELISIM SEC", HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, Color("#e2c68d"))
 		var labels := ["CAN +42%", "HASAR +7", "SAVUNMA +2 / CAN +12"]
-		var descriptions := ["Yaralarini sar", "Silahini guclendir", "Daha dayanikli ol"]
-		for c in range(3):
-			var rect := Rect2(float(c) * size.x / 3.0 + 8, size.y * 0.68, size.x / 3.0 - 16, size.y * 0.20)
+		var descriptions := ["Yaralarini sar", "Hasar gucunu artir", "Daha dayanikli ol"]
+		for c in range(labels.size()):
+			var rect := ChoiceLayout.card_rect(size, labels.size(), c)
 			draw_rect(rect, Color("#3a3030"))
 			draw_rect(rect, Color("#b28a48"), false, 2.0)
-			draw_string(ThemeDB.fallback_font, Vector2(rect.position.x, rect.position.y + 29), labels[c], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 14, Color("#f0d9b0"))
-			draw_string(ThemeDB.fallback_font, Vector2(rect.position.x, rect.position.y + 52), descriptions[c], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 12, Color("#d4c8b8"))
+			draw_string(ThemeDB.fallback_font, Vector2(rect.position.x, rect.position.y + rect.size.y * 0.42), labels[c], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 14, Color("#f0d9b0"))
+			draw_string(ThemeDB.fallback_font, Vector2(rect.position.x + 4, rect.position.y + rect.size.y * 0.70), descriptions[c], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 8, 12, Color("#d4c8b8"))
 	if path_choice_active:
 		draw_rect(Rect2(0, size.y * 0.50, size.x, size.y * 0.50), Color(0.025, 0.02, 0.03, 0.98))
 		draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.57), "ZINDAN YOLUNU SEC", HORIZONTAL_ALIGNMENT_CENTER, size.x, 21, Color("#e2c68d"))
-		for path_index in range(mini(3, path_choice_options.size())):
+		for path_index in range(path_choice_options.size()):
 			var path_option: Dictionary = path_choice_options[path_index]
-			var path_card := Rect2(float(path_index) * size.x / 3.0 + 8, size.y * 0.64, size.x / 3.0 - 16, size.y * 0.27)
+			var path_card := ChoiceLayout.card_rect(size, path_choice_options.size(), path_index)
 			draw_rect(path_card, Color("#342c32"))
 			draw_rect(path_card, Color("#b28a48"), false, 2.0)
-			draw_string(ThemeDB.fallback_font, Vector2(path_card.position.x, path_card.position.y + 30), String(path_option.get("type", "ROOM")).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, path_card.size.x, 14, Color("#f0d9b0"))
-			draw_string(ThemeDB.fallback_font, Vector2(path_card.position.x, path_card.position.y + 55), "TEHLIKE %d" % int(path_option.get("danger", 0)), HORIZONTAL_ALIGNMENT_CENTER, path_card.size.x, 12, Color("#d4c8b8"))
+			draw_string(ThemeDB.fallback_font, Vector2(path_card.position.x, path_card.position.y + path_card.size.y * 0.40), String(path_option.get("type", "ROOM")).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, path_card.size.x, 14, Color("#f0d9b0"))
+			draw_string(ThemeDB.fallback_font, Vector2(path_card.position.x, path_card.position.y + path_card.size.y * 0.70), "TEHLIKE %d" % int(path_option.get("danger", 0)), HORIZONTAL_ALIGNMENT_CENTER, path_card.size.x, 12, Color("#d4c8b8"))
 	if rank_choice_active:
 		draw_rect(Rect2(0, size.y * 0.50, size.x, size.y * 0.50), Color(0.025, 0.02, 0.03, 0.98))
 		var heading := "RANK DALI SEC" if rank_choice_mode == "branch" else "SINIF MUTASYONU SEC"
 		draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.57), heading, HORIZONTAL_ALIGNMENT_CENTER, size.x, 21, Color("#e2c68d"))
-		for option_index in range(mini(3, rank_choice_options.size())):
+		for option_index in range(rank_choice_options.size()):
 			var option: Dictionary = rank_choice_options[option_index]
-			var card := Rect2(float(option_index) * size.x / 3.0 + 8, size.y * 0.64, size.x / 3.0 - 16, size.y * 0.27)
+			var card := ChoiceLayout.card_rect(size, rank_choice_options.size(), option_index)
 			draw_rect(card, Color("#342c32"))
 			draw_rect(card, Color("#b28a48"), false, 2.0)
-			draw_string(ThemeDB.fallback_font, Vector2(card.position.x, card.position.y + 28), String(option.get("name", option.get("id", "EVRIM"))), HORIZONTAL_ALIGNMENT_CENTER, card.size.x, 14, Color("#f0d9b0"))
-			draw_multiline_string(ThemeDB.fallback_font, Vector2(card.position.x + 5, card.position.y + 52), String(option.get("tradeoff", option.get("effect", ""))), HORIZONTAL_ALIGNMENT_CENTER, card.size.x - 10, 15, 11, Color("#d4c8b8"))
+			draw_string(ThemeDB.fallback_font, Vector2(card.position.x + 4, card.position.y + card.size.y * 0.34), String(option.get("name", option.get("id", "EVRIM"))), HORIZONTAL_ALIGNMENT_CENTER, card.size.x - 8, 14, Color("#f0d9b0"))
+			draw_multiline_string(ThemeDB.fallback_font, Vector2(card.position.x + 5, card.position.y + card.size.y * 0.52), String(option.get("tradeoff", option.get("effect", ""))), HORIZONTAL_ALIGNMENT_CENTER, card.size.x - 10, 14, 11, Color("#d4c8b8"))
 	if dialogue_active:
 		draw_rect(Rect2(0, size.y - 156, size.x, 156), Color(0.035, 0.03, 0.035, 0.96))
 		draw_rect(Rect2(18, size.y - 146, size.x - 36, 2), Color("#a63d42"))
