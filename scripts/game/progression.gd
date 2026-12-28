@@ -15,6 +15,14 @@ var max_hp: int = 100
 var attack_damage: int = 25
 
 
+func spend_xp(amount: int) -> bool:
+	var cost := maxi(0, amount)
+	if xp < cost:
+		return false
+	xp -= cost
+	return true
+
+
 func grant_rewards(xp_reward: int, gold_reward: int) -> int:
 	xp += maxi(0, xp_reward)
 	gold += maxi(0, gold_reward)
