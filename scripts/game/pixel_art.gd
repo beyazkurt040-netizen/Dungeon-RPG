@@ -91,7 +91,7 @@ static func _draw_sprite(target: CanvasItem, center: Vector2, rows: Array, palet
 
 static func draw_character(target: CanvasItem, center: Vector2, index: int, flash: bool = false, mood: String = "KARARLI") -> void:
 	var hero_index := clampi(index, 0, 4)
-	var destination := Rect2(center - Vector2(32, 48), Vector2(64, 96))
+	var destination := Rect2(center - Vector2(56, 48), Vector2(112, 96))
 	var source := Rect2(Vector2(hero_index * 112, 0), Vector2(112, 96))
 	target.draw_circle(center + Vector2(0, 37), 19.0, Color(0.015, 0.012, 0.018, 0.48))
 	var aura := Color("#9c555c")
