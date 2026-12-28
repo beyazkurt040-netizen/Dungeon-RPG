@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="96" viewBox="0 0 384 96">
+<g shape-rendering="crispEdges">
+<!-- 0: Bone sentinel -->
+<g transform="translate(0)">
+ <ellipse cx="32" cy="84" rx="20" ry="5" fill="#05060a" opacity=".75"/>
+ <path d="M18 44h28l8 28-22 12-22-12z" fill="#544b43" stroke="#17171b" stroke-width="3"/>
+ <path d="M22 47h20l4 22-14 9-14-9z" fill="#b9b09a"/>
+ <path d="M20 18l12-9 12 9 5 18-8 12H23l-8-12z" fill="#d8cfb5" stroke="#29272a" stroke-width="3"/>
+ <path d="M21 27h7v7h-7zm15 0h7v7h-7z" fill="#29232b"/>
+ <path d="M28 40h9v4h-9z" fill="#5b4441"/>
+ <path d="M17 47L6 64l8 7 13-17m20-7 9 16-8 7-12-15" fill="#d0c6af" stroke="#29272a" stroke-width="3"/>
+ <path d="M15 70h12v12H13zm20 0h12v12H35z" fill="#8d8477"/>
+ <path d="M11 81h18v5H11zm22 0h18v5H33z" fill="#17171b"/>
+ <path d="M53 58L67 21" stroke="#704d32" stroke-width="5"/><path d="M64 18l7-7 4 12-7 7z" fill="#c5cbd0"/>
+</g>
+<!-- 1: Armored brute -->
+<g transform="translate(64)">
+ <ellipse cx="32" cy="84" rx="22" ry="5" fill="#05060a" opacity=".75"/>
+ <path d="M9 41h46l9 38-32 8L1 79z" fill="#4c4b50" stroke="#17171b" stroke-width="4"/>
+ <path d="M14 47l18 8 18-8 6 29-24 6-24-6z" fill="#77736d"/>
+ <path d="M14 18l18-10 18 10 3 24-11 13H22L11 42z" fill="#686c72" stroke="#202229" stroke-width="4"/>
+ <path d="M18 25l14-7 14 7-4 13H22z" fill="#333941"/>
+ <path d="M23 29h6v5h-6zm12 0h6v5h-6z" fill="#e6a94d"/>
+ <path d="M11 47L1 63l12 9 13-17m28-8 10 16-10 9-13-17" fill="#5e6268" stroke="#202229" stroke-width="4"/>
+ <path d="M17 75h13v10H14zm21 0h13v10H38z" fill="#383b42"/>
+ <path d="M10 82h20v5H10zm24 0h20v5H34z" fill="#17171b"/>
+ <path d="M56 57L71 28" stroke="#72502e" stroke-width="8"/><path d="M66 22l12-9 8 16-13 9z" fill="#b7bec4" stroke="#252a32" stroke-width="3"/>
+</g>
+<!-- 2: Dual blade stalker -->
+<g transform="translate(128)">
+ <ellipse cx="32" cy="84" rx="18" ry="5" fill="#05060a" opacity=".75"/>
+ <path d="M17 43h30l7 34-22 9L8 77z" fill="#403047" stroke="#1c1722" stroke-width="3"/>
+ <path d="M20 47l12 8 12-8 5 26-17 8-17-8z" fill="#81506e"/>
+ <path d="M18 16l14-9 14 9 2 22-9 12H25l-9-12z" fill="#342b3b" stroke="#1c1722" stroke-width="3"/>
+ <path d="M22 26l10-7 10 7-3 11H25z" fill="#bda58f"/>
+ <path d="M25 29h5v3h-5zm10 0h5v3h-5z" fill="#e3d8a6"/>
+ <path d="M17 49L5 61l8 8 14-14m20-6 10 13-8 8-14-15" fill="#533c58" stroke="#1c1722" stroke-width="3"/>
+ <path d="M10 62L2 35l4-2 12 27zm43 0 8-27 4 2-12 27z" fill="#d8dce0" stroke="#34323a" stroke-width="2"/>
+ <path d="M15 77h13v8H12zm22 0h13v8H37z" fill="#292330"/>
+ <path d="M10 83h20v4H10zm24 0h20v4H34z" fill="#15151b"/>
+</g>
+<!-- 3: Wraith -->
+<g transform="translate(192)">
+ <ellipse cx="32" cy="85" rx="20" ry="4" fill="#05060a" opacity=".5"/>
+ <path d="M18 35h28l12 39-14 10-10-9-10 9L8 74z" fill="#38505f" opacity=".95" stroke="#17242e" stroke-width="3"/>
+ <path d="M21 39h22l7 27-18 11-18-11z" fill="#638b9b"/>
+ <path d="M17 15l15-9 15 9 4 22-10 13H23L13 37z" fill="#a6c3c2" stroke="#263b49" stroke-width="3"/>
+ <path d="M20 27h8v6h-8zm16 0h8v6h-8z" fill="#a8f3e8"/>
+ <path d="M24 39h16v4H24z" fill="#416d7c"/>
+ <path d="M16 48L3 64l9 8 15-18m28-6 9 16-9 8-14-18" fill="#668f9a" stroke="#263b49" stroke-width="3"/>
+ <path d="M17 70l-7 12 12-4 10 8 10-8 12 4-7-12" fill="#8fc3c5"/>
+ <path d="M31 16h3v9h-3z" fill="#e4ffff"/>
+</g>
+<!-- 4: Iron bulwark -->
+<g transform="translate(256)">
+ <ellipse cx="32" cy="84" rx="23" ry="5" fill="#05060a" opacity=".75"/>
+ <path d="M7 39h50l8 40-33 8L0 79z" fill="#574a37" stroke="#1e1c1a" stroke-width="4"/>
+ <path d="M14 46h36l6 29-24 7-24-7z" fill="#9a8050"/>
+ <path d="M13 15l19-9 19 9 3 27-11 14H21L10 42z" fill="#77766e" stroke="#24252a" stroke-width="4"/>
+ <path d="M17 24l15-8 15 8-5 16H22z" fill="#343b40"/>
+ <path d="M23 28h6v6h-6zm12 0h6v6h-6z" fill="#e3b35e"/>
+ <path d="M11 46L0 63l12 10 14-18m32-9 9 16-10 10-13-17" fill="#77766e" stroke="#24252a" stroke-width="4"/>
+ <path d="M14 75h15v10H11zm23 0h15v10H37z" fill="#65533a"/>
+ <path d="M8 83h22v5H8zm26 0h22v5H34z" fill="#18191d"/>
+ <path d="M4 54h17v22H4z" fill="#9a8050" stroke="#26272c" stroke-width="3"/>
+ <path d="M8 59h9v12H8z" fill="#c4b17e"/>
+</g>
+<!-- 5: Lich king boss -->
+<g transform="translate(320)">
+ <ellipse cx="32" cy="86" rx="27" ry="6" fill="#05060a" opacity=".8"/>
+ <path d="M8 37h48l12 42-36 10L-2 79z" fill="#4d2835" stroke="#140f18" stroke-width="4"/>
+ <path d="M13 43l19 10 19-10 8 31-27 9L5 74z" fill="#7c3442"/>
+ <path d="M12 32l6-20 14-7 14 7 6 20-9 18H21z" fill="#55444b" stroke="#19151d" stroke-width="4"/>
+ <path d="M18 25l14-10 14 10-5 17H23z" fill="#28252f"/>
+ <path d="M21 28h8v7h-8zm14 0h8v7h-8z" fill="#ffca65"/>
+ <path d="M27 43h10v5H27z" fill="#b14b54"/>
+ <path d="M12 43L0 61l11 10 16-18m30-10 11 17-10 10-16-18" fill="#733b46" stroke="#19151d" stroke-width="4"/>
+ <path d="M5 58l-2-18 7-13 7 14-4 20zM60 58l2-18-7-13-7 14 4 20z" fill="#d1b16b"/>
+ <path d="M17 73h14v12H13zm20 0h14v12H37z" fill="#3c2935"/>
+ <path d="M10 83h22v5H10zm24 0h22v5H34z" fill="#16131a"/>
+ <path d="M15 13l-7-10 15 5m17 5L47 3 39 8" stroke="#d5ad64" stroke-width="4" fill="none"/>
+ <path d="M58 59L69 16" stroke="#735333" stroke-width="6"/><path d="M59 19l10-13 9 14-10 12z" fill="#a9e6e5" stroke="#e5ffff" stroke-width="2"/>
+</g>
+</g></svg>
