@@ -1001,8 +1001,9 @@ func _draw() -> void:
 				elif role == "ranged":
 					draw_line(p, player_position, Color(role_color.r, role_color.g, role_color.b, 0.8), 3.0)
 		var bar_width := 46.0 if enemy["boss"] else 34.0
-		draw_rect(Rect2(p.x - bar_width * 0.5, p.y - 31.0, bar_width, 4), Color("#352629"))
-		draw_rect(Rect2(p.x - bar_width * 0.5, p.y - 31.0, bar_width * float(enemy["hp"]) / float(enemy["max_hp"]), 4), Color("#b94a4a"))
+		var health_bar_y := p.y - 54.0
+		draw_rect(Rect2(p.x - bar_width * 0.5, health_bar_y, bar_width, 4), Color("#352629"))
+		draw_rect(Rect2(p.x - bar_width * 0.5, health_bar_y, bar_width * float(enemy["hp"]) / float(enemy["max_hp"]), 4), Color("#b94a4a"))
 
 	var bob := sin(animation_time * (13.0 if moving else 3.0)) * (2.0 if moving else 0.8)
 	var draw_position := player_position + Vector2(0, bob) + combat_feedback.shake_offset(animation_time)
