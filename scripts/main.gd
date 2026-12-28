@@ -941,6 +941,45 @@ func _draw_character_select(size: Vector2) -> void:
 	draw_rect(Rect2(size.x * 0.30, size.y * 0.87, size.x * 0.40, 48), Color("#71343a"))
 	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.87 + 31), "BU KAHRAMANLA BASLA", HORIZONTAL_ALIGNMENT_CENTER, size.x, 17, Color("#fff0d7"))
 
+func _draw_attack_animation(draw_position: Vector2) -> void:
+	var progress := 1.0 - attack_animation_timer / 0.22
+	var direction := player_direction.normalized()
+	var angle := direction.angle()
+	var alpha := clampf(1.0 - progress * 0.35, 0.0, 1.0)
+	match selected_character:
+		0:
+			var start := draw_position + direction * 12.0
+			var blade_angle := angle + lerpf(-1.15, 1.15, progress)
+			var blade_end := draw_position + Vector2.RIGHT.rotated(blade_angle) * 66.0
+			draw_line(start, blade_end, Color(0.72, 0.20, 0.25, alpha), 9.0, false)
+			draw_line(start, blade_end, Color(1.0, 0.88, 0.72, alpha), 2.0, false)
+			draw_arc(draw_position + direction * 22.0, 45.0, angle - 1.0 + progress * 0.3, angle + 0.2 + progress * 0.7, 18, Color(0.95, 0.55, 0.48, alpha), 3.0)
+		1:
+			var projectile := draw_position + direction * (38.0 + progress * 105.0)
+			var side := direction.rotated(PI * 0.5)
+			draw_line(draw_position + direction * 20.0, projectile, Color(0.45, 0.78, 0.94, alpha * 0.55), 5.0, false)
+			draw_line(projectile - side * 8.0, projectile + side * 8.0, Color(0.84, 0.95, 1.0, alpha), 3.0, false)
+			draw_circle(projectile, 6.0 + (1.0 - progress) * 3.0, Color(0.62, 0.86, 1.0, alpha))
+		2:
+			var shield_center := draw_position + direction * (27.0 + progress * 10.0)
+			draw_arc(shield_center, 30.0, angle - 1.0, angle + 1.0, 20, Color(0.36, 0.78, 0.82, alpha), 7.0)
+			draw_arc(shield_center, 24.0, angle - 0.82, angle + 0.82, 20, Color(0.86, 0.96, 0.88, alpha), 2.0)
+			draw_circle(shield_center, 5.0, Color(0.72, 0.91, 0.91, alpha))
+		3:
+			var axe_radius := 58.0 + progress * 12.0
+			draw_arc(draw_position + direction * 16.0, axe_radius, angle - 1.25 + progress * 0.25, angle + 0.45 + progress * 0.5, 22, Color(0.83, 0.56, 0.30, alpha), 10.0)
+			draw_arc(draw_position + direction * 16.0, axe_radius, angle - 1.18 + progress * 0.25, angle + 0.38 + progress * 0.5, 22, Color(1.0, 0.88, 0.62, alpha), 2.0)
+		4:
+			var rune_center := draw_position + direction * (46.0 + progress * 20.0)
+			var rune_radius := 22.0 + progress * 15.0
+			draw_arc(rune_center, rune_radius, 0.0, TAU, 28, Color(0.55, 0.82, 0.72, alpha), 3.0)
+			draw_arc(rune_center, rune_radius * 0.62, angle, angle + TAU, 20, Color(0.76, 0.95, 0.86, alpha), 2.0)
+			for ray in range(6):
+				var ray_angle := angle + TAU * float(ray) / 6.0
+				var ray_start := rune_center + Vector2.RIGHT.rotated(ray_angle) * 5.0
+				var ray_end := rune_center + Vector2.RIGHT.rotated(ray_angle) * (rune_radius + 9.0)
+				draw_line(ray_start, ray_end, Color(0.68, 0.94, 0.82, alpha), 2.0, false)
+
 func _draw() -> void:
 	var size := get_viewport_rect().size
 	if game_state == "menu":
@@ -1011,13 +1050,7 @@ func _draw() -> void:
 	var draw_position := player_position + Vector2(0, bob) + combat_feedback.shake_offset(animation_time)
 	PixelArt.draw_character(self, draw_position, selected_character, invulnerable_timer > 0.0, current_mood)
 	if attack_animation_timer > 0.0:
-		var progress := 1.0 - attack_animation_timer / 0.22
-		var swing_angle := player_direction.angle() + lerpf(-1.15, 1.15, progress)
-		var blade_start := draw_position + player_direction * 12.0
-		var blade_end := draw_position + Vector2.RIGHT.rotated(swing_angle) * 66.0
-		draw_line(blade_start, blade_end, Color("#f6d58c"), 8.0, false)
-		draw_line(blade_start, blade_end, Color("#fff4d4"), 2.0, false)
-		draw_arc(draw_position + player_direction * 22.0, 45.0, player_direction.angle() - 1.0 + progress * 0.3, player_direction.angle() + 0.2 + progress * 0.7, 16, Color(0.9, 0.72, 0.35, 0.85), 3.0)
+		_draw_attack_animation(draw_position)
 	for effect in hit_effects:
 		var effect_pos: Vector2 = effect["pos"]
 		var life_ratio: float = clampf(float(effect["life"]) / float(effect["max_life"]), 0.0, 1.0)
