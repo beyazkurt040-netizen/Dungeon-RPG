@@ -11,6 +11,7 @@ const Progression = preload("res://scripts/game/progression.gd")
 const PixelArt = preload("res://scripts/game/pixel_art.gd")
 const RankSystem = preload("res://scripts/systems/rank_system.gd")
 const MoodEngine = preload("res://scripts/systems/mood_engine.gd")
+const CombatFeedback = preload("res://scripts/systems/combat_feedback.gd")
 
 const SFX_SAMPLE_RATE := 22050
 const DIALOGUE := [
@@ -29,6 +30,7 @@ var rank_state: Dictionary = {}
 var rank_choice_active := false
 var rank_choice_mode := "mutation"
 var rank_choice_options: Array[Dictionary] = []
+var combat_feedback = CombatFeedback.new()
 var joystick_touch_id := -1
 var joystick_origin := Vector2.ZERO
 var joystick_vector := Vector2.ZERO
@@ -307,6 +309,10 @@ func _process(delta: float) -> void:
 		queue_redraw()
 		return
 	attack_cooldown = maxf(0.0, attack_cooldown - delta)
+	combat_feedback.tick(delta)
+	if attack_cooldown <= 0.0 and not combat_feedback.buffered_action.is_empty():
+		if combat_feedback.consume_buffered_action() == "attack":
+			_try_attack()
 	special_cooldown = maxf(0.0, special_cooldown - delta * (1.2 if current_mood == "KARARLI" else 1.0))
 	if mood_timer > 0.0:
 		mood_timer = maxf(0.0, mood_timer - delta)
@@ -407,6 +413,7 @@ func _update_enemies(delta: float) -> void:
 
 func _damage_enemy(index: int, amount: int, force: float) -> void:
 	var enemy: Dictionary = enemies[index]
+	combat_feedback.add_hit_feedback(float(amount) / 55.0)
 	var offset: Vector2 = enemy["pos"] - player_position
 	enemy["hp"] = int(enemy["hp"]) - amount
 	enemy["hit_timer"] = 0.24
@@ -420,7 +427,10 @@ func _damage_enemy(index: int, amount: int, force: float) -> void:
 		enemies[index] = enemy
 
 func _try_attack() -> void:
-	if attack_cooldown > 0.0 or game_over or victory or reward_choice_active:
+	if attack_cooldown > 0.0:
+		combat_feedback.buffer_action("attack")
+		return
+	if game_over or victory or reward_choice_active or rank_choice_active:
 		return
 	var data: Dictionary = character_data[selected_character]
 	var combat_profile := MoodEngine.combat_profile(selected_character, current_mood, int(rank_state.get("rank_index", 0)))
@@ -539,6 +549,8 @@ func _try_dodge() -> void:
 		invulnerable_timer = float(mood_profile.get("dodge_iframes", 0.22))
 		var dash_distance := float(dodge_data.get("distance", 110.0)) * 0.28
 		player_position += player_direction.normalized() * dash_distance
+		combat_feedback.add_hit_feedback(0.25, 0.08)
+		_set_mood("KARARLI", 2.5)
 		_play_sfx("dodge")
 
 func _check_room_exit() -> void:
@@ -643,7 +655,7 @@ func _draw() -> void:
 		draw_rect(Rect2(p.x - bar_width * 0.5, p.y - 31.0, bar_width * float(enemy["hp"]) / float(enemy["max_hp"]), 4), Color("#b94a4a"))
 
 	var bob := sin(animation_time * (13.0 if moving else 3.0)) * (2.0 if moving else 0.8)
-	var draw_position := player_position + Vector2(0, bob)
+	var draw_position := player_position + Vector2(0, bob) + combat_feedback.shake_offset(animation_time)
 	PixelArt.draw_character(self, draw_position, selected_character, invulnerable_timer > 0.0, current_mood)
 	if attack_animation_timer > 0.0:
 		var progress := 1.0 - attack_animation_timer / 0.22
