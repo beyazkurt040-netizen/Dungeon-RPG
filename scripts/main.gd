@@ -84,7 +84,7 @@ func _initialize_audio_after_first_frame() -> void:
 	_setup_audio()
 
 func _setup_audio() -> void:
-	for kind in ["swing", "hit", "hurt", "dodge", "ambient"]:
+	for kind in ["swing", "hit", "hurt", "dodge", "magic", "ambient"]:
 		var player := AudioStreamPlayer.new()
 		player.name = "SFX_" + kind
 		add_child(player)
@@ -99,7 +99,8 @@ func _setup_audio() -> void:
 				"swing": [260.0, 0.16],
 				"hit": [105.0, 0.13],
 				"hurt": [78.0, 0.24],
-				"dodge": [420.0, 0.12]
+				"dodge": [420.0, 0.12],
+				"magic": [620.0, 0.28]
 			}
 			player.stream = _make_tone(settings[kind][0], settings[kind][1], 0.32, false)
 
