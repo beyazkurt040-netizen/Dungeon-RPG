@@ -1,25 +1,18 @@
-# Dungeon-RPG
+# Dungeon RPG
 
-Godot 4 tabanlı, karanlık atmosferli, tepeden görünümlü 2D aksiyon zindanı.
+Karanlık atmosferli, tepeden görünümlü 2D zindan aksiyon oyunu.
 
-## Mevcut prototip
-- Dokunmatik sanal joystick ve klavye ile hareket
-- Saldırı ve kaçınma kontrolleri
-- Takip eden düşmanlar ve can göstergeleri
-- Beş sabit odalı ilk zindan; son odada boss
-- Oda temizlenince kuzey kapısından ilerleme
+## Android'e indirip kurma
 
-## Kontroller
-- Telefon: Sol tarafta sürükleyerek hareket; sağ alt saldırı; sağ üst kaçınma.
-- Klavye: Ok tuşları hareket, Enter saldırı, Shift kaçınma.
+1. Bu GitHub deposunda **Releases** bölümünü aç.
+2. En üstteki en güncel sürümü seç.
+3. **Assets** bölümündeki `DungeonRPG.apk` dosyasına dokunarak indir.
+4. İndirme tamamlanınca APK dosyasını aç.
+5. Android kurulum ekranında **Yükle** seçeneğine dokun.
+6. Kurulum bitince oyunu aç.
 
-## Android APK indirme
-1. GitHub deposunda **Actions** sekmesini aç.
-2. **Android APK build** iş akışının en son başarılı çalıştırmasına gir.
-3. Sayfanın altındaki **Artifacts** bölümünden **DungeonRPG-Android** dosyasını indir.
-4. ZIP dosyasını açıp içindeki `DungeonRPG.apk` dosyasını kur.
+Android, tarayıcıdan indirilen uygulamaların kurulumu için izin isterse ekrandaki yönlendirmeyi izleyerek yalnızca kullandığın tarayıcıya izin ver.
 
-## Açma
-Godot 4.x ile projeyi içe aktar ve `project.godot` dosyasını aç. Ana sahne `scenes/main.tscn`.
+## Sürüm bulunmuyorsa
 
-Bu ilk oynanış prototipidir. Beş kahraman, hikâye seçimleri, ekipman envanteri ve geniş içerik sistemi sonraki geliştirme aşamalarındadır.
+Henüz yayınlanmış bir sürüm yoksa Releases sayfasında APK görünmez. Yeni sürüm yayınlandığında indirme dosyası burada listelenir.
