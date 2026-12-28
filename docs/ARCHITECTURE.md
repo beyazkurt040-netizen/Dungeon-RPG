@@ -70,7 +70,7 @@ Run data ---> SaveService + RunLedger
 
 Aşağıdaki sınıflar bağımsız ve headless test edilebilir modüllerdir; henüz canlı savaş/oda akışına tam bağlanmış değildir:
 
-- `DungeonGraph` çıktısı henüz `main.gd` içindeki sabit 10 oda döngüsünün yerine geçmiyor; grafik oda sahnesi üretmiyor.
+- `DungeonGraph` artık canlı oda akışını yönetiyor: koşu seed’i ile grafik oluşturuluyor; oyuncu girişten başlıyor; oda temizliği sonrası dallı rota seçiyor; hazine odası ritüel anahtarını veriyor ve anahtarlı kısa yol boss hazırlık odasına açılıyor. Oda tipine göre düşman yoğunluğu ve boss odası spawn’ı değişiyor. Oda sahneleri hâlâ tek ana sahnenin kodla çizim sistemi içinde üretiliyor.
 - `EnemyBrain` rol/state seçimi mevcut düşman hareket döngüsünü henüz yönetmiyor.
 - `BossDirector` modeli mevcut son boss'un hasar/AI akışına henüz bağlanmadı.
 - `RelicEngine` ve `LightEconomy` tetikleyicileri henüz oyuncu HUD/oda kuralları ile bağlanmadı.
@@ -83,3 +83,29 @@ Aşağıdaki sınıflar bağımsız ve headless test edilebilir modüllerdir; he
 ## Güvenli dağıtım
 
 Yeni mimari değişiklikler ayrı geliştirme dalında ve PR içinde tutulur. Android APK yayın adımı yalnızca main push/tag olayında çalışır; PR doğrulaması Release yayınlamaz. Workflow Godot import, sahne açılışı, regresyon testi, APK export, APK imza doğrulaması ve log artifact adımlarını içerir.
+
+
+## Canlı zindan rota akışı (son entegrasyon)
+
+```text
+Giriş
+  |
+Ana Muharebe
+  |
+Kavşak ----- Ana Yol --------------------.
+  |                                      |
+  +-- Hazine -- Ritüel ----------------> Elit Muharebe
+  |       \-- (Ritüel Anahtarı) -- Kısa Yol -> Boss Hazırlık
+  |
+  +-- Tuzak Salonu --------------------> Elit Muharebe
+                                         |
+                                  Boss Hazırlık
+                                         |
+                                    Fazlı Boss
+```
+
+- Her koşu seed'i saklanır ve grafik aynı seed ile deterministik üretilir.
+- Kavşakta ana yol, hazine/ritüel rotası veya tuzak salonu seçilebilir.
+- Hazine odasına girildiğinde ritüel anahtarı alınır; bu anahtar boss hazırlık odasına kestirme geçişi açar.
+- Her oda temizliğinden sonra önce gelişim ödülü, ardından geçerli komşu rotalar sunulur.
+- Headless regresyon testi dört rota türünü 80 seed üzerinde (320 rota denemesi) boss'a kadar yürütür.
