@@ -15,6 +15,7 @@ const CombatFeedback = preload("res://scripts/systems/combat_feedback.gd")
 const DungeonGraph = preload("res://scripts/systems/dungeon_graph.gd")
 const RelicEngine = preload("res://scripts/systems/relic_engine.gd")
 const LightEconomy = preload("res://scripts/systems/light_economy.gd")
+const BossDirector = preload("res://scripts/systems/boss_director.gd")
 
 const SFX_SAMPLE_RATE := 22050
 const DIALOGUE := [
@@ -44,6 +45,8 @@ var path_choice_options: Array[Dictionary] = []
 var owned_relics: Array[String] = []
 var owned_curses: Array[String] = []
 var light_economy = LightEconomy.new()
+var boss_director = BossDirector.new()
+var boss_stagger_timer := 0.0
 var next_attack_bonus := 0
 var joystick_touch_id := -1
 var joystick_origin := Vector2.ZERO
@@ -344,6 +347,8 @@ func _process(delta: float) -> void:
 	attack_cooldown = maxf(0.0, attack_cooldown - delta)
 	var in_darkness := String(current_room_data.get("rule", "")) == "darkness"
 	light_economy.tick(delta, in_darkness)
+	boss_director.tick(delta)
+	boss_stagger_timer = maxf(0.0, boss_stagger_timer - delta)
 	combat_feedback.tick(delta)
 	if attack_cooldown <= 0.0 and not combat_feedback.buffered_action.is_empty():
 		if combat_feedback.consume_buffered_action() == "attack":
@@ -409,6 +414,9 @@ func _spawn_room() -> void:
 	var room_type := String(current_room_data.get("type", "combat"))
 	var danger := int(current_room_data.get("danger", 1))
 	if room_type == "boss":
+		boss_director = BossDirector.new()
+		boss_director.setup(1050)
+		boss_stagger_timer = 0.0
 		_add_enemy(Vector2(480, 175), 1050, 58.0, Color("#a63d42"), true)
 		_add_enemy(Vector2(340, 190), 210, 42.0, Color("#76505c"), false)
 		_add_enemy(Vector2(620, 190), 210, 42.0, Color("#76505c"), false)
@@ -424,45 +432,86 @@ func _spawn_room() -> void:
 	message_timer = 1.8
 
 func _add_enemy(pos: Vector2, hp: int, speed: float, tint: Color, is_boss: bool) -> void:
-	enemies.append({"pos": pos, "hp": hp, "max_hp": hp, "speed": speed, "tint": tint, "boss": is_boss, "xp": 100 if is_boss else 20, "gold": 50 if is_boss else 5 + room_number * 2, "hit_timer": 0.0, "attack_timer": 0.0, "knockback": Vector2.ZERO})
+	enemies.append({"pos": pos, "hp": hp, "max_hp": hp, "speed": speed, "tint": tint, "boss": is_boss, "xp": 100 if is_boss else 20, "gold": 50 if is_boss else 5 + room_number * 2, "hit_timer": 0.0, "attack_timer": 0.0, "telegraph_timer": 0.0, "knockback": Vector2.ZERO})
 
 func _update_enemies(delta: float) -> void:
 	for i in range(enemies.size() - 1, -1, -1):
 		var enemy: Dictionary = enemies[i]
 		enemy["hit_timer"] = maxf(0.0, float(enemy["hit_timer"]) - delta)
 		enemy["attack_timer"] = maxf(0.0, float(enemy["attack_timer"]) - delta)
+		var was_telegraphing := float(enemy.get("telegraph_timer", 0.0)) > 0.0
+		enemy["telegraph_timer"] = maxf(0.0, float(enemy.get("telegraph_timer", 0.0)) - delta)
 		var enemy_pos: Vector2 = enemy["pos"]
 		var offset := player_position - enemy_pos
 		var distance := offset.length()
-		if distance > (48.0 if enemy["boss"] else 30.0):
-			if distance > 0.01:
-				var chase_speed := float(enemy["speed"])
-				if enemy["boss"]:
-					var boss_ratio := float(enemy["hp"]) / float(enemy["max_hp"])
-					chase_speed *= 1.0 if boss_ratio > 0.55 else 1.45
+		if bool(enemy["boss"]):
+			if boss_stagger_timer <= 0.0 and not was_telegraphing and float(enemy["attack_timer"]) <= 0.0 and distance <= 190.0:
+				var pattern := ["ring_burst", "cross_lanes", "fractured_core"][clampi(boss_director.phase - 1, 0, 2)]
+				enemy["telegraph_timer"] = 0.9
+				boss_director.begin_telegraph(pattern, 0.9)
+			elif was_telegraphing and float(enemy["telegraph_timer"]) <= 0.0:
+				_resolve_boss_attack(enemy_pos, distance)
+				enemy["attack_timer"] = 1.35
+			if distance > 48.0 and boss_stagger_timer <= 0.0 and not was_telegraphing and distance > 0.01:
+				var boss_ratio := float(enemy["hp"]) / float(enemy["max_hp"])
+				var chase_speed := float(enemy["speed"]) * (1.0 if boss_ratio > 0.55 else 1.45)
 				enemy_pos += offset.normalized() * chase_speed * delta
-		elif float(enemy["attack_timer"]) <= 0.0 and invulnerable_timer <= 0.0:
-			var raw_damage := 18 if enemy["boss"] else 8
-			var mood_guard := 0.25 if current_mood == "HUZUNLU" else 0.0
-			var damage := maxi(1, int(round(float(raw_damage - defense) * (1.0 - mood_guard))))
-			player_hp = maxi(0, player_hp - damage)
-			if player_hp <= int(progression.max_hp * 0.30):
-				next_attack_bonus = mini(40, next_attack_bonus + _fire_relic_event("on_low_hp"))
-			_set_mood("HUZUNLU" if player_hp <= int(progression.max_hp * 0.30) else "OFKELI", 5.0)
-			_spawn_hit_effect(player_position, "-%d" % damage, Color("#ff6b70"))
-			_play_sfx("hurt")
-			enemy["attack_timer"] = 1.15 if enemy["boss"] else 1.0
-			invulnerable_timer = 0.55
-			if player_hp <= 0:
-				game_over = true
+		else:
+			if distance > 30.0:
+				if distance > 0.01:
+					enemy_pos += offset.normalized() * float(enemy["speed"]) * delta
+			elif float(enemy["attack_timer"]) <= 0.0 and invulnerable_timer <= 0.0:
+				_apply_player_damage(8)
+				enemy["attack_timer"] = 1.0
 		var knockback: Vector2 = enemy.get("knockback", Vector2.ZERO)
 		enemy_pos += knockback * delta
 		enemy["knockback"] = knockback.move_toward(Vector2.ZERO, 520.0 * delta)
 		enemy["pos"] = enemy_pos
 		enemies[i] = enemy
 
+func _apply_player_damage(raw_damage: int) -> void:
+	if invulnerable_timer > 0.0:
+		return
+	var mood_guard := 0.25 if current_mood == "HUZUNLU" else 0.0
+	var damage := maxi(1, int(round(float(raw_damage - defense) * (1.0 - mood_guard))))
+	player_hp = maxi(0, player_hp - damage)
+	if player_hp <= int(progression.max_hp * 0.30):
+		next_attack_bonus = mini(40, next_attack_bonus + _fire_relic_event("on_low_hp"))
+	_set_mood("HUZUNLU" if player_hp <= int(progression.max_hp * 0.30) else "OFKELI", 5.0)
+	_spawn_hit_effect(player_position, "-%d" % damage, Color("#ff6b70"))
+	_play_sfx("hurt")
+	invulnerable_timer = 0.55
+	if player_hp <= 0:
+		game_over = true
+
+func _resolve_boss_attack(boss_position: Vector2, distance: float) -> void:
+	if invulnerable_timer > 0.0 or boss_stagger_timer > 0.0:
+		return
+	var phase := boss_director.phase
+	var hits := false
+	if phase == 1:
+		hits = distance <= 150.0
+	elif phase == 2:
+		var delta_position := player_position - boss_position
+		hits = absf(delta_position.x) <= 58.0 or absf(delta_position.y) <= 58.0
+	else:
+		hits = distance <= 205.0
+	if hits:
+		_apply_player_damage(18 if phase < 3 else 25)
+		_spawn_hit_effect(boss_position, "BOSS FAZI %d" % phase, Color("#d77b83"))
+
+
 func _damage_enemy(index: int, amount: int, force: float) -> void:
 	var enemy: Dictionary = enemies[index]
+	if bool(enemy.get("boss", false)):
+		var boss_result := boss_director.apply_damage(amount, maxf(4.0, float(amount) * 0.35))
+		if bool(boss_result.get("phase_changed", false)):
+			room_message = "BOSS FAZI %d: %s" % [boss_director.phase, boss_director.arena_pattern.to_upper()]
+			message_timer = 2.0
+		if bool(boss_result.get("stagger_ready", false)) and boss_director.consume_stagger():
+			boss_stagger_timer = 1.8
+			room_message = "BOSS SARSILDI! SALDIRI FIRSATI"
+			message_timer = 1.8
 	combat_feedback.add_hit_feedback(float(amount) / 55.0)
 	var offset: Vector2 = enemy["pos"] - player_position
 	enemy["hp"] = int(enemy["hp"]) - amount
@@ -781,6 +830,11 @@ func _draw() -> void:
 	draw_rect(Rect2(24, 46, size.x - 48, size.y - 70), Color("#625b55"), false, 5.0)
 	draw_rect(Rect2(size.x * 0.5 - 38, 42, 76, 10), Color("#b28a48") if enemies.is_empty() else Color("#383438"))
 
+	if boss_director.telegraph_left > 0.0 and not enemies.is_empty():
+		var boss_position: Vector2 = enemies[0]["pos"]
+		var warning_color := Color("#d96b75") if boss_director.phase == 3 else Color("#e0b45f")
+		draw_arc(boss_position, 150.0 if boss_director.phase == 1 else 205.0, 0.0, TAU, 40, warning_color, 4.0)
+		draw_circle(boss_position, 8.0 + boss_director.telegraph_left * 8.0, warning_color)
 	for enemy in enemies:
 		var p: Vector2 = enemy["pos"]
 		var hit := float(enemy["hit_timer"]) > 0.0
