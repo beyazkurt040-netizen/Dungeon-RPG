@@ -33,14 +33,16 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			var screen_size := get_viewport_rect().size
-			if event.position.x < screen_size.x * 0.55 and joystick_touch_id == -1:
+			if game_over or victory:
+				_reset_game()
+			elif event.position.x < screen_size.x * 0.55 and joystick_touch_id == -1:
 				joystick_touch_id = event.index
 				joystick_origin = event.position
 				joystick_vector = Vector2.ZERO
 			elif event.position.x > screen_size.x * 0.68:
-				if event.position.y > screen_size.y * 0.62:
+				if event.position.y > screen_size.y - 125.0:
 					_try_attack()
-				else:
+				elif event.position.y > screen_size.y - 230.0:
 					_try_dodge()
 		else:
 			if event.index == joystick_touch_id:
@@ -77,6 +79,13 @@ func _process(delta: float) -> void:
 	_update_enemies(delta)
 	_check_room_exit()
 	queue_redraw()
+
+func _reset_game() -> void:
+	player_hp = PLAYER_MAX_HP
+	room_number = 1
+	game_over = false
+	victory = false
+	_spawn_room()
 
 func _spawn_room() -> void:
 	enemies.clear()
@@ -193,3 +202,4 @@ func _draw() -> void:
 		draw_rect(Rect2(0, 0, size.x, size.y), Color(0, 0, 0, 0.72))
 		var end_text := "YENILDIN - YENIDEN BASLAT" if game_over else "ZINDAN TAMAMLANDI!"
 		draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.5), end_text, HORIZONTAL_ALIGNMENT_CENTER, size.x, 30, Color("#f0d9b0"))
+		draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.5 + 34), "YENIDEN BASLAMAK ICIN DOKUN", HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Color("#d4c8b8"))
