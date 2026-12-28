@@ -37,7 +37,11 @@ static func _read_payload(path: String) -> Dictionary:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		return {}
-	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	var parser := JSON.new()
+	var parse_error := parser.parse(file.get_as_text())
+	if parse_error != OK:
+		return {}
+	var parsed: Variant = parser.data
 	if not parsed is Dictionary:
 		return {}
 	var version := int(parsed.get("schema_version", 0))
