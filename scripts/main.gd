@@ -52,6 +52,8 @@ var defense := 0
 var total_kills := 0
 var menu_time := 0.0
 var audio_enabled := true
+var current_mood := "KARARLI"
+var mood_timer := 0.0
 var character_data := [
  {"name":"KARA - MUHAFIZ","role":"DENGELI SAVASCI","story":"Eski bir kraliyet muhafizi. Kalkanini kaybetti ama yeminini degil.","hp":120,"damage":25,"speed":175.0,"color":Color("#a63d42")},
  {"name":"SERA - GOLGE","role":"HIZLI SUIKASTCI","story":"Sarayin karanlik koridorlarinda yetismis sessiz bir avci.","hp":85,"damage":34,"speed":220.0,"color":Color("#7960a6")},
@@ -61,6 +63,9 @@ var character_data := [
 ]
 
 func _ready() -> void:
+	RenderingServer.set_default_clear_color(Color("#100f12"))
+	set_process(true)
+	set_process_input(true)
 	_setup_audio()
 	queue_redraw()
 
@@ -161,6 +166,9 @@ func _start_game() -> void:
 	game_over = false
 	victory = false
 	total_kills = 0
+	current_mood = "KARARLI"
+	mood_timer = 0.0
+	defense = 0
 	dialogue_active = true
 	dialogue_index = 0
 	_spawn_room()
@@ -268,7 +276,11 @@ func _process(delta: float) -> void:
 		queue_redraw()
 		return
 	attack_cooldown = maxf(0.0, attack_cooldown - delta)
-	special_cooldown = maxf(0.0, special_cooldown - delta)
+	special_cooldown = maxf(0.0, special_cooldown - delta * (1.2 if current_mood == "KARARLI" else 1.0))
+	if mood_timer > 0.0:
+		mood_timer = maxf(0.0, mood_timer - delta)
+		if mood_timer <= 0.0:
+			current_mood = "KARARLI"
 	attack_flash = maxf(0.0, attack_flash - delta)
 	attack_animation_timer = maxf(0.0, attack_animation_timer - delta)
 	for i in range(hit_effects.size() - 1, -1, -1):
@@ -291,7 +303,8 @@ func _process(delta: float) -> void:
 	if moving:
 		player_direction = movement.normalized()
 		var base_speed := float(character_data[selected_character]["speed"])
-		var speed := base_speed * (2.25 if dodge_timer > 0.0 else 1.0)
+		var mood_speed := 1.15 if current_mood == "MUTLU" else 1.0
+		var speed := base_speed * mood_speed * (2.25 if dodge_timer > 0.0 else 1.0)
 		player_position += player_direction * speed * delta
 
 	var bounds := get_viewport_rect().size
@@ -344,8 +357,11 @@ func _update_enemies(delta: float) -> void:
 					chase_speed *= 1.0 if boss_ratio > 0.55 else 1.45
 				enemy_pos += offset.normalized() * chase_speed * delta
 		elif float(enemy["attack_timer"]) <= 0.0 and invulnerable_timer <= 0.0:
-			var damage := 18 if enemy["boss"] else 8
+			var raw_damage := 18 if enemy["boss"] else 8
+			var mood_guard := 0.25 if current_mood == "HUZUNLU" else 0.0
+			var damage := maxi(1, int(round(float(raw_damage - defense) * (1.0 - mood_guard))))
 			player_hp = maxi(0, player_hp - damage)
+			_set_mood("HUZUNLU" if player_hp <= int(progression.max_hp * 0.30) else "OFKELI", 5.0)
 			_spawn_hit_effect(player_position, "-%d" % damage, Color("#ff6b70"))
 			_play_sfx("hurt")
 			enemy["attack_timer"] = 1.15 if enemy["boss"] else 1.0
@@ -387,6 +403,8 @@ func _try_attack() -> void:
 		var in_front := distance > 0.01 and player_direction.dot(offset / distance) >= 0.35
 		var reach := 82.0
 		var damage := progression.attack_damage
+		if current_mood == "OFKELI":
+			damage = int(round(float(damage) * 1.25))
 		match selected_character:
 			1:
 				reach = 88.0
@@ -450,8 +468,12 @@ func _spawn_hit_effect(pos: Vector2, label_text: String, tint: Color) -> void:
 
 func _grant_enemy_rewards(enemy: Dictionary) -> void:
 	total_kills += 1
+	if player_hp > int(progression.max_hp * 0.30):
+		_set_mood("MUTLU", 4.0)
 	var xp_reward := int(enemy.get("xp", 0))
 	var gold_reward := int(enemy.get("gold", 0))
+	if current_mood == "MUTLU":
+		gold_reward = int(round(float(gold_reward) * 1.25))
 	var levels_gained: int = progression.grant_rewards(xp_reward, gold_reward)
 	room_message = "+%d XP   +%d ALTIN" % [xp_reward, gold_reward]
 	message_timer = 1.5
@@ -459,6 +481,19 @@ func _grant_enemy_rewards(enemy: Dictionary) -> void:
 		player_hp = mini(progression.max_hp, player_hp + 25 * levels_gained)
 		room_message = "SEVIYE ATLADIN! SEVIYE %d" % progression.level
 		message_timer = 3.0
+
+func _set_mood(next_mood: String, duration: float) -> void:
+	current_mood = next_mood
+	mood_timer = duration
+	var messages := {
+		"OFKELI": "OFKE: SALDIRI +25%",
+		"MUTLU": "MUTLULUK: HIZ +15%, ALTIN +25%",
+		"HUZUNLU": "HUZUN: ALINAN HASAR -25%",
+		"KARARLI": "KARARLI: YETENEK DAHA HIZLI DOLAR"
+	}
+	room_message = String(messages.get(current_mood, ""))
+	message_timer = 2.0
+	queue_redraw()
 
 func _try_dodge() -> void:
 	if dodge_timer <= 0.0 and invulnerable_timer <= 0.0 and not game_over and not victory:
@@ -518,7 +553,7 @@ func _draw_main_menu(size: Vector2) -> void:
 	draw_rect(Rect2(size.x * 0.30, size.y * 0.55, size.x * 0.40, 62), Color("#d5a96c"), false, 2.0)
 	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.55 + 39), "OYUNA BASLA", HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, Color("#fff0d7"))
 	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.80), "SES: " + ("ACIK" if audio_enabled else "KAPALI") + " - SES ICIN DOKUN", HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, Color("#c8b9a7"))
-	draw_string(ThemeDB.fallback_font, Vector2(0, size.y - 18), "5 KAHRAMAN | 5 ZINDAN ODASI | BOSS SAVASLARI", HORIZONTAL_ALIGNMENT_CENTER, size.x, 13, Color("#887c73"))
+	draw_string(ThemeDB.fallback_font, Vector2(0, size.y - 18), "5 KAHRAMAN | 10 ZINDAN ODASI | BOSS SAVASLARI", HORIZONTAL_ALIGNMENT_CENTER, size.x, 13, Color("#887c73"))
 
 func _draw_character_select(size: Vector2) -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("#121114"))
@@ -526,7 +561,7 @@ func _draw_character_select(size: Vector2) -> void:
 	var data: Dictionary = character_data[selected_character]
 	var center := Vector2(size.x * 0.5, size.y * 0.40)
 	draw_circle(center, 76.0, Color(0.24, 0.19, 0.18, 0.8))
-	PixelArt.draw_character(self, center, selected_character, false)
+	PixelArt.draw_character(self, center, selected_character, false, "KARARLI")
 	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.60), String(data["name"]), HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, data["color"])
 	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.60 + 26), String(data["role"]), HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, Color("#d1c2ae"))
 	draw_multiline_string(ThemeDB.fallback_font, Vector2(size.x * 0.15, size.y * 0.68), String(data["story"]), HORIZONTAL_ALIGNMENT_CENTER, size.x * 0.70, 18, 14, Color("#e0d6c8"))
@@ -565,7 +600,7 @@ func _draw() -> void:
 
 	var bob := sin(animation_time * (13.0 if moving else 3.0)) * (2.0 if moving else 0.8)
 	var draw_position := player_position + Vector2(0, bob)
-	PixelArt.draw_character(self, draw_position, selected_character, invulnerable_timer > 0.0)
+	PixelArt.draw_character(self, draw_position, selected_character, invulnerable_timer > 0.0, current_mood)
 	if attack_animation_timer > 0.0:
 		var progress := 1.0 - attack_animation_timer / 0.22
 		var swing_angle := player_direction.angle() + lerpf(-1.15, 1.15, progress)
@@ -586,6 +621,8 @@ func _draw() -> void:
 	draw_rect(Rect2(18, 14, 190, 16), Color("#3b282b"))
 	draw_rect(Rect2(18, 14, 190.0 * float(player_hp) / float(progression.max_hp), 16), Color("#a43d45"))
 	draw_string(ThemeDB.fallback_font, Vector2(20, 44), "CAN %d/%d   LV %d   XP %d/%d   ALTIN %d   ODA %d/%d" % [player_hp, progression.max_hp, progression.level, progression.xp, progression.xp_to_next, progression.gold, room_number, ROOM_COUNT], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#eee4dc"))
+	var mood_color := Color("#e88a72") if current_mood == "OFKELI" else (Color("#e9d078") if current_mood == "MUTLU" else (Color("#83b5d0") if current_mood == "HUZUNLU" else Color("#c5c0b4")))
+	draw_string(ThemeDB.fallback_font, Vector2(20, 64), "RUH HALI: %s" % current_mood, HORIZONTAL_ALIGNMENT_LEFT, 240, 14, mood_color)
 	draw_rect(Rect2(size.x - 164, 10, 70, 42), Color("#59402a"))
 	draw_rect(Rect2(size.x - 86, 10, 70, 42), Color("#394b43"))
 	draw_string(ThemeDB.fallback_font, Vector2(size.x - 162, 36), "SILAH 35", HORIZONTAL_ALIGNMENT_CENTER, 68, 12, Color("#f3dfbc"))
