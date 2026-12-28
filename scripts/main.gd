@@ -11,6 +11,12 @@ const ROOM_COUNT := 5
 var player_position := Vector2(480, 285)
 var player_direction := Vector2.UP
 var player_hp := PLAYER_MAX_HP
+var player_max_hp := PLAYER_MAX_HP
+var player_level := 1
+var player_xp := 0
+var xp_to_next_level := 100
+var player_gold := 0
+var attack_damage := 25
 var joystick_touch_id := -1
 var joystick_origin := Vector2.ZERO
 var joystick_vector := Vector2.ZERO
@@ -81,7 +87,13 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _reset_game() -> void:
-	player_hp = PLAYER_MAX_HP
+	player_max_hp = PLAYER_MAX_HP
+	player_hp = player_max_hp
+	player_level = 1
+	player_xp = 0
+	xp_to_next_level = 100
+	player_gold = 0
+	attack_damage = 25
 	room_number = 1
 	game_over = false
 	victory = false
@@ -102,7 +114,7 @@ func _spawn_room() -> void:
 	message_timer = 1.8
 
 func _add_enemy(pos: Vector2, hp: int, speed: float, tint: Color, is_boss: bool) -> void:
-	enemies.append({"pos": pos, "hp": hp, "max_hp": hp, "speed": speed, "tint": tint, "boss": is_boss, "hit_timer": 0.0, "attack_timer": 0.0})
+	enemies.append({"pos": pos, "hp": hp, "max_hp": hp, "speed": speed, "tint": tint, "boss": is_boss, "xp": 100 if is_boss else 20, "gold": 50 if is_boss else 5 + room_number * 2, "hit_timer": 0.0, "attack_timer": 0.0})
 
 func _update_enemies(delta: float) -> void:
 	for i in range(enemies.size() - 1, -1, -1):
@@ -133,15 +145,30 @@ func _try_attack() -> void:
 		var enemy: Dictionary = enemies[i]
 		var offset: Vector2 = enemy["pos"] - player_position
 		if offset.length() <= ATTACK_RANGE and (offset.length() < 0.01 or player_direction.dot(offset.normalized()) > -0.15):
-			enemy["hp"] = int(enemy["hp"]) - 25
+			enemy["hp"] = int(enemy["hp"]) - attack_damage
 			enemy["hit_timer"] = 0.12
 			if int(enemy["hp"]) <= 0:
+				_grant_enemy_rewards(enemy)
 				enemies.remove_at(i)
 			else:
 				enemies[i] = enemy
 	if enemies.is_empty():
 		room_message = "ODA TEMIZLENDI - KUZEY KAPISINA GIT"
 		message_timer = 5.0
+
+
+func _grant_enemy_rewards(enemy: Dictionary) -> void:
+	player_xp += int(enemy.get("xp", 0))
+	player_gold += int(enemy.get("gold", 0))
+	while player_xp >= xp_to_next_level:
+		player_xp -= xp_to_next_level
+		player_level += 1
+		xp_to_next_level = int(round(float(xp_to_next_level) * 1.35))
+		player_max_hp += 10
+		player_hp = mini(player_max_hp, player_hp + 25)
+		attack_damage += 3
+		room_message = "SEVIYE ATLADIN! SEVIYE %d" % player_level
+		message_timer = 3.0
 
 func _try_dodge() -> void:
 	if dodge_timer <= 0.0 and invulnerable_timer <= 0.0 and not game_over and not victory:
@@ -185,7 +212,7 @@ func _draw() -> void:
 
 	draw_rect(Rect2(18, 14, 190, 16), Color("#3b282b"))
 	draw_rect(Rect2(18, 14, 190.0 * float(player_hp) / PLAYER_MAX_HP, 16), Color("#a43d45"))
-	draw_string(ThemeDB.fallback_font, Vector2(20, 44), "CAN %d   ODA %d/%d" % [player_hp, room_number, ROOM_COUNT], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#eee4dc"))
+	draw_string(ThemeDB.fallback_font, Vector2(20, 44), "CAN %d/%d   LV %d   XP %d/%d   ALTIN %d   ODA %d/%d" % [player_hp, player_max_hp, player_level, player_xp, xp_to_next_level, player_gold, room_number, ROOM_COUNT], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#eee4dc"))
 	if message_timer > 0.0 or enemies.is_empty():
 		draw_string(ThemeDB.fallback_font, Vector2(250, 30), room_message, HORIZONTAL_ALIGNMENT_CENTER, 460, 16, Color("#e2c68d"))
 
