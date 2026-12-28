@@ -18,6 +18,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Cache Godot imports
+        uses: actions/cache@v4
+        with:
+          path: .godot/imported
+          key: ${{ runner.os }}-godot-4.4.1-imports
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -66,16 +71,28 @@ jobs:
       - name: Validate game startup and scripts
         shell: bash
         run: |
+          mkdir -p artifacts
           set -o pipefail
-          Godot_v4.4.1-stable_linux.x86_64 --headless --path . --quit-after 5 2>&1 | tee /tmp/godot-startup.log
-          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script|ERROR: Failed to load" /tmp/godot-startup.log; then
+          Godot_v4.4.1-stable_linux.x86_64 --headless --path . --quit-after 5 2>&1 | tee artifacts/godot-startup.log
+          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script|ERROR: Failed to load" artifacts/godot-startup.log; then
             echo "Godot startup validation failed."
             exit 1
           fi
       - name: Run architecture regression suite
-        run: Godot_v4.4.1-stable_linux.x86_64 --headless --path . --script res://tests/headless_suite.gd
+        run: |
+          set -o pipefail
+          Godot_v4.4.1-stable_linux.x86_64 --headless --path . --script res://tests/headless_suite.gd 2>&1 | tee artifacts/regression.log
       - name: Export Android APK
         run: Godot_v4.4.1-stable_linux.x86_64 --headless --verbose --path . --export-debug "Android" build/DungeonRPG.apk
+      - name: Verify APK signature
+        run: "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs build/DungeonRPG.apk
+      - name: Upload validation logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-validation-logs
+          path: artifacts/
+          if-no-files-found: ignore
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
