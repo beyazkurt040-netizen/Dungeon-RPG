@@ -13,6 +13,12 @@ Godot 4 tabanlı, karanlık atmosferli, tepeden görünümlü 2D aksiyon zindan�
 - Telefon: Sol tarafta sürükleyerek hareket; sağ alt saldırı; sağ üst kaçınma.
 - Klavye: Ok tuşları hareket, Enter saldırı, Shift kaçınma.
 
+## Android APK indirme
+1. GitHub deposunda **Actions** sekmesini aç.
+2. **Android APK build** iş akışının en son başarılı çalıştırmasına gir.
+3. Sayfanın altındaki **Artifacts** bölümünden **DungeonRPG-Android** dosyasını indir.
+4. ZIP dosyasını açıp içindeki `DungeonRPG.apk` dosyasını kur.
+
 ## Açma
 Godot 4.x ile projeyi içe aktar ve `project.godot` dosyasını aç. Ana sahne `scenes/main.tscn`.
 
