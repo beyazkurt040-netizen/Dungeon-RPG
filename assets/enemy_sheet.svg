@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="384" height="96" viewBox="0 0 384 96">
+<svg xmlns="http://www.w3.org/2000/svg" width="672" height="96" viewBox="0 0 672 96">
 <g shape-rendering="crispEdges">
 <!-- 0: Bone sentinel -->
-<g transform="translate(0)">
+<g transform="translate(24)">
  <ellipse cx="32" cy="84" rx="20" ry="5" fill="#05060a" opacity=".75"/>
  <path d="M18 44h28l8 28-22 12-22-12z" fill="#544b43" stroke="#17171b" stroke-width="3"/>
  <path d="M22 47h20l4 22-14 9-14-9z" fill="#b9b09a"/>
@@ -14,7 +14,7 @@
  <path d="M53 58L67 21" stroke="#704d32" stroke-width="5"/><path d="M64 18l7-7 4 12-7 7z" fill="#c5cbd0"/>
 </g>
 <!-- 1: Armored brute -->
-<g transform="translate(64)">
+<g transform="translate(136)">
  <ellipse cx="32" cy="84" rx="22" ry="5" fill="#05060a" opacity=".75"/>
  <path d="M9 41h46l9 38-32 8L1 79z" fill="#4c4b50" stroke="#17171b" stroke-width="4"/>
  <path d="M14 47l18 8 18-8 6 29-24 6-24-6z" fill="#77736d"/>
@@ -27,7 +27,7 @@
  <path d="M56 57L71 28" stroke="#72502e" stroke-width="8"/><path d="M66 22l12-9 8 16-13 9z" fill="#b7bec4" stroke="#252a32" stroke-width="3"/>
 </g>
 <!-- 2: Dual blade stalker -->
-<g transform="translate(128)">
+<g transform="translate(248)">
  <ellipse cx="32" cy="84" rx="18" ry="5" fill="#05060a" opacity=".75"/>
  <path d="M17 43h30l7 34-22 9L8 77z" fill="#403047" stroke="#1c1722" stroke-width="3"/>
  <path d="M20 47l12 8 12-8 5 26-17 8-17-8z" fill="#81506e"/>
@@ -40,7 +40,7 @@
  <path d="M10 83h20v4H10zm24 0h20v4H34z" fill="#15151b"/>
 </g>
 <!-- 3: Wraith -->
-<g transform="translate(192)">
+<g transform="translate(360)">
  <ellipse cx="32" cy="85" rx="20" ry="4" fill="#05060a" opacity=".5"/>
  <path d="M18 35h28l12 39-14 10-10-9-10 9L8 74z" fill="#38505f" opacity=".95" stroke="#17242e" stroke-width="3"/>
  <path d="M21 39h22l7 27-18 11-18-11z" fill="#638b9b"/>
@@ -52,7 +52,7 @@
  <path d="M31 16h3v9h-3z" fill="#e4ffff"/>
 </g>
 <!-- 4: Iron bulwark -->
-<g transform="translate(256)">
+<g transform="translate(472)">
  <ellipse cx="32" cy="84" rx="23" ry="5" fill="#05060a" opacity=".75"/>
  <path d="M7 39h50l8 40-33 8L0 79z" fill="#574a37" stroke="#1e1c1a" stroke-width="4"/>
  <path d="M14 46h36l6 29-24 7-24-7z" fill="#9a8050"/>
@@ -66,7 +66,7 @@
  <path d="M8 59h9v12H8z" fill="#c4b17e"/>
 </g>
 <!-- 5: Lich king boss -->
-<g transform="translate(320)">
+<g transform="translate(584)">
  <ellipse cx="32" cy="86" rx="27" ry="6" fill="#05060a" opacity=".8"/>
  <path d="M8 37h48l12 42-36 10L-2 79z" fill="#4d2835" stroke="#140f18" stroke-width="4"/>
  <path d="M13 43l19 10 19-10 8 31-27 9L5 74z" fill="#7c3442"/>
