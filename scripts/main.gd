@@ -830,10 +830,20 @@ func _draw() -> void:
 	draw_rect(Rect2(24, 46, size.x - 48, size.y - 70), Color("#625b55"), false, 5.0)
 	draw_rect(Rect2(size.x * 0.5 - 38, 42, 76, 10), Color("#b28a48") if enemies.is_empty() else Color("#383438"))
 
-	if boss_director.telegraph_left > 0.0 and not enemies.is_empty():
-		var boss_position: Vector2 = enemies[0]["pos"]
+	if boss_director.telegraph_left > 0.0:
+		var boss_position := Vector2.ZERO
+		for boss_enemy in enemies:
+			if bool(boss_enemy.get("boss", false)):
+				boss_position = boss_enemy["pos"]
+				break
 		var warning_color := Color("#d96b75") if boss_director.phase == 3 else Color("#e0b45f")
-		draw_arc(boss_position, 150.0 if boss_director.phase == 1 else 205.0, 0.0, TAU, 40, warning_color, 4.0)
+		if boss_director.phase == 2:
+			draw_rect(Rect2(24, boss_position.y - 58.0, size.x - 48.0, 116.0), Color(warning_color.r, warning_color.g, warning_color.b, 0.16), true)
+			draw_rect(Rect2(boss_position.x - 58.0, 46, 116.0, size.y - 70.0), Color(warning_color.r, warning_color.g, warning_color.b, 0.16), true)
+			draw_rect(Rect2(24, boss_position.y - 58.0, size.x - 48.0, 116.0), warning_color, false, 2.0)
+			draw_rect(Rect2(boss_position.x - 58.0, 46, 116.0, size.y - 70.0), warning_color, false, 2.0)
+		else:
+			draw_arc(boss_position, 150.0 if boss_director.phase == 1 else 205.0, 0.0, TAU, 40, warning_color, 4.0)
 		draw_circle(boss_position, 8.0 + boss_director.telegraph_left * 8.0, warning_color)
 	for enemy in enemies:
 		var p: Vector2 = enemy["pos"]
