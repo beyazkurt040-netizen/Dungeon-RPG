@@ -228,12 +228,11 @@ func _test_object_pool(failures: Array[String]) -> void:
 	root.add_child(pool)
 	pool.configure_data_capacity(2)
 	var first: Dictionary = pool.acquire_data({"text": "HIT", "life": 0.2})
-	var first_id := first.get_instance_id()
 	pool.release_data(first)
 	if not first.is_empty():
 		failures.append("Released pooled effect was not cleared")
 	var reused: Dictionary = pool.acquire_data({"text": "CRIT", "life": 0.4})
-	if reused.get_instance_id() != first_id or String(reused.get("text", "")) != "CRIT":
+	if String(reused.get("text", "")) != "CRIT" or String(first.get("text", "")) != "CRIT":
 		failures.append("Pooled effect dictionary was not reused/reset")
 	pool.release_data(reused)
 	pool.queue_free()
