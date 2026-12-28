@@ -1,11 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="320" height="96" viewBox="0 0 320 96">
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="96" viewBox="0 0 560 96">
 <defs>
  <linearGradient id="steel" x2="0" y2="1"><stop stop-color="#f0e7d5"/><stop offset="1" stop-color="#7e8791"/></linearGradient>
  <linearGradient id="cloth" x2="0" y2="1"><stop stop-color="#777c86"/><stop offset="1" stop-color="#292d38"/></linearGradient>
 </defs>
 <g shape-rendering="crispEdges">
 <!-- Warden: charcoal plate, crimson mantle, longsword -->
-<g transform="translate(0 0)">
+<g transform="translate(24 0)">
  <ellipse cx="32" cy="84" rx="20" ry="5" fill="#08090d" opacity=".7"/>
  <path d="M17 47h30l8 26-23 13-23-13z" fill="#692f39" stroke="#171820" stroke-width="3"/>
  <path d="M20 48h24l5 23-17 11-17-11z" fill="#a84b4e"/>
@@ -23,7 +23,7 @@
  <path d="M31 45h3v17h-3z" fill="#c49a50"/>
 </g>
 <!-- Shade: hooded rogue, twin blades, violet sash -->
-<g transform="translate(64 0)">
+<g transform="translate(136 0)">
  <ellipse cx="32" cy="84" rx="20" ry="5" fill="#08090d" opacity=".7"/>
  <path d="M12 48h40l5 28-25 10L7 76z" fill="#392b48" stroke="#17131f" stroke-width="3"/>
  <path d="M16 51l16 8 16-8 4 20-20 9-20-9z" fill="#664a78"/>
@@ -40,7 +40,7 @@
  <path d="M27 49l5 7 5-7-5 17z" fill="#b47bcb"/>
 </g>
 <!-- Arcanist: teal robe, luminous staff, gold runes -->
-<g transform="translate(128 0)">
+<g transform="translate(248 0)">
  <ellipse cx="32" cy="84" rx="20" ry="5" fill="#08090d" opacity=".7"/>
  <path d="M12 45h40l9 33-29 9L3 78z" fill="#24474f" stroke="#13232b" stroke-width="3"/>
  <path d="M15 49l17 9 17-9 5 25-22 8-22-8z" fill="#35717a"/>
@@ -58,7 +58,7 @@
  <path d="M22 62l4-4 4 4-4 4zm15 0l4-4 4 4-4 4z" fill="#8be3df"/>
 </g>
 <!-- Reaver: heavy leather, fur shoulder, broad axe -->
-<g transform="translate(192 0)">
+<g transform="translate(360 0)">
  <ellipse cx="32" cy="84" rx="22" ry="5" fill="#08090d" opacity=".7"/>
  <path d="M9 44h46l8 34-31 9L1 78z" fill="#79502f" stroke="#241b17" stroke-width="4"/>
  <path d="M13 51l19 8 19-8 6 25-25 6-25-6z" fill="#9b683c"/>
@@ -75,7 +75,7 @@
  <path d="M30 46h5v25h-5z" fill="#c49a50"/>
 </g>
 <!-- Ranger: moss cloak, leather gear, recurved bow -->
-<g transform="translate(256 0)">
+<g transform="translate(472 0)">
  <ellipse cx="32" cy="84" rx="20" ry="5" fill="#08090d" opacity=".7"/>
  <path d="M12 45h40l7 32-27 9L5 77z" fill="#40573a" stroke="#1c281f" stroke-width="3"/>
  <path d="M15 49l17 9 17-9 5 24-22 9-22-9z" fill="#64764c"/>
