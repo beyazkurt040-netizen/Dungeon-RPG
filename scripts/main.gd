@@ -416,7 +416,7 @@ func _try_attack() -> void:
 		var distance := offset.length()
 		var in_front := distance > 0.01 and player_direction.dot(offset / distance) >= 0.35
 		var reach := 82.0
-		var damage := progression.attack_damage
+		var damage: int = progression.attack_damage
 		if current_mood == "OFKELI":
 			damage = int(round(float(damage) * 1.25))
 		match selected_character:
