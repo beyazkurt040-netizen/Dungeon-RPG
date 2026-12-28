@@ -40,12 +40,24 @@ var attack_animation_timer := 0.0
 var moving := false
 var hit_effects: Array[Dictionary] = []
 var sound_players: Dictionary = {}
-var dialogue_active := true
+var dialogue_active := false
 var dialogue_index := 0
+var game_state := "menu"
+var selected_character := 0
+var room_reward_paid := false
+var total_kills := 0
+var menu_time := 0.0
+var audio_enabled := true
+var character_data := [
+ {"name":"KARA - MUHAFIZ","role":"DENGELI SAVASCI","story":"Eski bir kraliyet muhafizi. Kalkanini kaybetti ama yeminini degil.","hp":120,"damage":25,"speed":175.0,"color":Color("#a63d42")},
+ {"name":"SERA - GOLGE","role":"HIZLI SUikASTCI","story":"Sarayin karanlik koridorlarinda yetismis sessiz bir avci.","hp":85,"damage":34,"speed":220.0,"color":Color("#7960a6")},
+ {"name":"ORIN - RUH BUYUCUSU","role":"RUH BUYUSU","story":"Unutulmus yazmalari okuyabilen gezgin bir bilgin.","hp":90,"damage":30,"speed":185.0,"color":Color("#4b8f9c")},
+ {"name":"BOR - YIKAN","role":"AGIR SAVASCI","story":"Kuzey madenlerinden gelen, agir silah tasiyan bir savasci.","hp":145,"damage":29,"speed":155.0,"color":Color("#a87843")},
+ {"name":"LYRA - IZCI","role":"CEVIK AVCI","story":"Kayip yollarin izini suren, her tuzagi onceden fark eden izci.","hp":100,"damage":27,"speed":200.0,"color":Color("#6d9462")}
+]
 
 func _ready() -> void:
 	_setup_audio()
-	_spawn_room()
 	queue_redraw()
 
 func _setup_audio() -> void:
@@ -55,8 +67,8 @@ func _setup_audio() -> void:
 		add_child(player)
 		sound_players[kind] = player
 		if kind == "ambient":
-			player.volume_db = -29.0
-			player.stream = _make_tone(54.0, 2.0, 0.10, true)
+			player.volume_db = -18.0
+			player.stream = _make_tone(110.0, 4.0, 0.16, true)
 			player.play()
 		else:
 			player.volume_db = -9.0
@@ -106,7 +118,69 @@ func _advance_dialogue() -> void:
 		message_timer = 2.0
 	queue_redraw()
 
+func _start_game() -> void:
+	game_state = "game"
+	var data: Dictionary = character_data[selected_character]
+	progression = Progression.new()
+	progression.max_hp = int(data["hp"])
+	progression.attack_damage = int(data["damage"])
+	player_hp = progression.max_hp
+	room_number = 1
+	game_over = false
+	victory = false
+	total_kills = 0
+	dialogue_active = true
+	dialogue_index = 0
+	_spawn_room()
+
+func _buy_upgrade(kind: String) -> void:
+	if kind == "weapon" and progression.gold >= 35:
+		progression.gold -= 35
+		progression.attack_damage += 5
+		room_message = "SILAH BILEYLENDI: +5 HASAR"
+	elif kind == "armor" and progression.gold >= 30:
+		progression.gold -= 30
+		progression.max_hp += 20
+		player_hp = mini(progression.max_hp, player_hp + 20)
+		room_message = "ZIRH GUCLENDI: +20 CAN"
+	else:
+		room_message = "YETERSIZ ALTIN"
+	message_timer = 2.0
+	queue_redraw()
+
 func _input(event: InputEvent) -> void:
+	if game_state != "game":
+		if event is InputEventScreenTouch and event.pressed:
+			var p: Vector2 = event.position
+			var size := get_viewport_rect().size
+			if game_state == "menu":
+				if p.y > size.y * 0.53 and p.y < size.y * 0.70:
+					game_state = "select"
+				elif p.y > size.y * 0.72:
+					audio_enabled = not audio_enabled
+					AudioServer.set_bus_mute(0, not audio_enabled)
+			elif game_state == "select":
+				if p.y > size.y * 0.84:
+					_start_game()
+				elif p.x < size.x * 0.22:
+					selected_character = (selected_character + character_data.size() - 1) % character_data.size()
+				elif p.x > size.x * 0.78:
+					selected_character = (selected_character + 1) % character_data.size()
+				else:
+					_start_game()
+			queue_redraw()
+		elif event is InputEventKey and event.pressed and not event.echo:
+			if event.keycode in [KEY_ENTER, KEY_SPACE]:
+				if game_state == "menu":
+					game_state = "select"
+				else:
+					_start_game()
+			elif game_state == "select" and event.keycode in [KEY_LEFT, KEY_A]:
+				selected_character = (selected_character + character_data.size() - 1) % character_data.size()
+			elif game_state == "select" and event.keycode in [KEY_RIGHT, KEY_D]:
+				selected_character = (selected_character + 1) % character_data.size()
+			queue_redraw()
+		return
 	if dialogue_active:
 		if event is InputEventScreenTouch and event.pressed:
 			_advance_dialogue()
@@ -137,6 +211,10 @@ func _input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	animation_time += delta
+	menu_time += delta
+	if game_state != "game":
+		queue_redraw()
+		return
 	if dialogue_active:
 		queue_redraw()
 		return
@@ -176,15 +254,13 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _reset_game() -> void:
-	progression = Progression.new()
-	player_hp = progression.max_hp
-	room_number = 1
-	game_over = false
-	victory = false
-	_spawn_room()
+	game_state = "menu"
+	dialogue_active = false
+	queue_redraw()
 
 func _spawn_room() -> void:
 	enemies.clear()
+	room_reward_paid = false
 	player_position = Vector2(480, 285)
 	if room_number == ROOM_COUNT:
 		_add_enemy(Vector2(480, 175), 220, 48.0, Color("#a63d42"), true)
@@ -263,7 +339,12 @@ func _spawn_hit_effect(pos: Vector2, label_text: String, tint: Color) -> void:
 		hit_effects.append({"pos": pos, "velocity": Vector2.RIGHT.rotated(angle) * speed, "life": randf_range(0.18, 0.34), "max_life": 0.34, "text": "", "color": tint})
 
 func _grant_enemy_rewards(enemy: Dictionary) -> void:
-	var levels_gained: int = progression.grant_rewards(int(enemy.get("xp", 0)), int(enemy.get("gold", 0)))
+	total_kills += 1
+	var xp_reward := int(enemy.get("xp", 0))
+	var gold_reward := int(enemy.get("gold", 0))
+	var levels_gained: int = progression.grant_rewards(xp_reward, gold_reward)
+	room_message = "+%d XP   +%d ALTIN" % [xp_reward, gold_reward]
+	message_timer = 1.5
 	if levels_gained > 0:
 		player_hp = mini(progression.max_hp, player_hp + 25 * levels_gained)
 		room_message = "SEVIYE ATLADIN! SEVIYE %d" % progression.level
@@ -276,6 +357,16 @@ func _try_dodge() -> void:
 		_play_sfx("dodge")
 
 func _check_room_exit() -> void:
+	if enemies.is_empty() and not room_reward_paid:
+		room_reward_paid = true
+		var bonus_gold := 12 + room_number * 4
+		var bonus_xp := 15 + room_number * 8
+		progression.gold += bonus_gold
+		var gained: int = progression.grant_rewards(bonus_xp, 0)
+		if gained > 0:
+			player_hp = mini(progression.max_hp, player_hp + 20 * gained)
+		room_message = "ODA ODULU: +%d XP  +%d ALTIN" % [bonus_xp, bonus_gold]
+		message_timer = 3.0
 	if enemies.is_empty() and player_position.y < 66.0:
 		if room_number >= ROOM_COUNT:
 			victory = true
@@ -284,8 +375,45 @@ func _check_room_exit() -> void:
 			room_number += 1
 			_spawn_room()
 
+func _draw_main_menu(size: Vector2) -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color("#100f12"))
+	for i in range(9):
+		var x := fposmod(float(i) * 137.0 + menu_time * 7.0, size.x)
+		draw_line(Vector2(x, 0), Vector2(x - 90, size.y), Color(0.30, 0.22, 0.20, 0.12), 2.0)
+	draw_rect(Rect2(0, size.y * 0.68, size.x, size.y * 0.32), Color("#1d191b"))
+	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.25), "DUNGEON", HORIZONTAL_ALIGNMENT_CENTER, size.x, 48, Color("#d7c39e"))
+	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.25 + 48), "RPG", HORIZONTAL_ALIGNMENT_CENTER, size.x, 38, Color("#a63d42"))
+	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.43), "UNUTULMUS MEZARIN LANETI", HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Color("#a99b8b"))
+	draw_rect(Rect2(size.x * 0.30, size.y * 0.55, size.x * 0.40, 62), Color("#71343a"))
+	draw_rect(Rect2(size.x * 0.30, size.y * 0.55, size.x * 0.40, 62), Color("#d5a96c"), false, 2.0)
+	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.55 + 39), "OYUNA BASLA", HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, Color("#fff0d7"))
+	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.80), "SES: " + ("ACIK" if audio_enabled else "KAPALI") + " - SES ICIN DOKUN", HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, Color("#c8b9a7"))
+	draw_string(ThemeDB.fallback_font, Vector2(0, size.y - 18), "5 KAHRAMAN | 5 ZINDAN ODASI | BOSS SAVASLARI", HORIZONTAL_ALIGNMENT_CENTER, size.x, 13, Color("#887c73"))
+
+func _draw_character_select(size: Vector2) -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color("#121114"))
+	draw_string(ThemeDB.fallback_font, Vector2(0, 42), "KAHRAMANINI SEC", HORIZONTAL_ALIGNMENT_CENTER, size.x, 27, Color("#e1c99f"))
+	var data: Dictionary = character_data[selected_character]
+	var center := Vector2(size.x * 0.5, size.y * 0.40)
+	draw_circle(center, 76.0, Color(0.24, 0.19, 0.18, 0.8))
+	PixelArt.draw_character(self, center, selected_character, false)
+	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.60), String(data["name"]), HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, data["color"])
+	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.60 + 26), String(data["role"]), HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, Color("#d1c2ae"))
+	draw_multiline_string(ThemeDB.fallback_font, Vector2(size.x * 0.15, size.y * 0.68), String(data["story"]), HORIZONTAL_ALIGNMENT_CENTER, size.x * 0.70, 18, 14, Color("#e0d6c8"))
+	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.80), "CAN %d   HASAR %d   HIZ %d" % [int(data["hp"]), int(data["damage"]), int(data["speed"])], HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, Color("#d6b778"))
+	draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.08, size.y * 0.47), "<", HORIZONTAL_ALIGNMENT_CENTER, 40, 38, Color("#e2c68d"))
+	draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.88, size.y * 0.47), ">", HORIZONTAL_ALIGNMENT_CENTER, 40, 38, Color("#e2c68d"))
+	draw_rect(Rect2(size.x * 0.30, size.y * 0.87, size.x * 0.40, 48), Color("#71343a"))
+	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.87 + 31), "BU KAHRAMANLA BASLA", HORIZONTAL_ALIGNMENT_CENTER, size.x, 17, Color("#fff0d7"))
+
 func _draw() -> void:
 	var size := get_viewport_rect().size
+	if game_state == "menu":
+		_draw_main_menu(size)
+		return
+	if game_state == "select":
+		_draw_character_select(size)
+		return
 	draw_rect(Rect2(Vector2.ZERO, size), Color("#121214"))
 	for x in range(32, int(size.x), 32):
 		for y in range(48, int(size.y), 32):
