@@ -6,7 +6,7 @@
 script = ExtResource("1_main")
 
 [node name="BootFallback" type="CanvasLayer" parent="."]
-layer = -1
+layer = 10
 
 [node name="Background" type="ColorRect" parent="BootFallback"]
 anchors_preset = 15
