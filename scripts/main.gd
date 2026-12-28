@@ -102,11 +102,9 @@ func _ready() -> void:
 	game_state = "menu"
 	set_process(true)
 	set_process_input(true)
-	# The boot overlay must not depend on _draw() completing.
-	var boot_overlay := get_node_or_null("BootFallback")
-	if boot_overlay != null:
-		boot_overlay.hide()
-	print("DUNGEON_BOOT: fallback overlay hidden from _ready")
+	# Keep the fallback visible until the first successful menu draw.
+	# If rendering fails, the player sees this diagnostic instead of a blank screen.
+	print("DUNGEON_BOOT: waiting for first successful draw")
 	effect_pool = ObjectPool.new()
 	effect_pool.name = "CombatEffectPool"
 	add_child(effect_pool)
@@ -933,6 +931,7 @@ func _draw() -> void:
 	var size := get_viewport_rect().size
 	if game_state == "menu":
 		_draw_main_menu(size)
+		_hide_boot_fallback()
 		return
 	if game_state == "select":
 		_draw_character_select(size)
