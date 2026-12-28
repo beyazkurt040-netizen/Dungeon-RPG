@@ -37,8 +37,7 @@ static func generate(seed_value: int, floor_index: int = 1) -> Dictionary:
 		_edge("junction", "trap_hall"),
 		_edge("trap_hall", "main_2")
 	]
-	if rng.randf() < 0.45:
-		edges.append({"from":"side_treasure", "to":"boss_prep", "locked":true, "kind":"shortcut", "key_id":"ritual_key"})
+	edges.append({"from":"side_treasure", "to":"boss_prep", "locked":true, "kind":"shortcut", "key_id":"ritual_key"})
 	var rules := {
 		"darkness": {"sight_radius": 0.72, "torch_drain": 1.25},
 		"timed_seal": {"duration": 18.0 + rng.randf_range(0.0, 8.0), "failure_wave": true},
