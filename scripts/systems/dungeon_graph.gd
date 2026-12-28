@@ -111,6 +111,21 @@ static func validate(graph: Dictionary) -> Dictionary:
 	return {"valid": errors.is_empty(), "errors": errors, "reachable_count": visited.size(), "room_count": ids.size()}
 
 
+
+static func available_next_rooms(graph: Dictionary, current_id: String, visited: Dictionary, keys: Array[String]) -> Array[Dictionary]:
+	var options: Array[Dictionary] = []
+	for edge in graph.get("edges", []):
+		if String(edge.get("from", "")) != current_id:
+			continue
+		var target_id := String(edge.get("to", ""))
+		if visited.has(target_id) or not can_traverse(edge, keys):
+			continue
+		for room in graph.get("nodes", []):
+			if String(room.get("id", "")) == target_id:
+				options.append(room)
+				break
+	return options
+
 static func can_traverse(edge: Dictionary, keys: Array[String]) -> bool:
 	if not bool(edge.get("locked", false)):
 		return true
