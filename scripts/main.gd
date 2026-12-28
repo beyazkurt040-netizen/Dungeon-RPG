@@ -893,8 +893,15 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("#121214"))
 	for x in range(32, int(size.x), 32):
 		for y in range(48, int(size.y), 32):
+			var tile_rect := Rect2(x, y, 31, 31)
 			if (x / 32 + y / 32) % 2 == 0:
-				draw_rect(Rect2(x, y, 31, 31), Color("#1b1b1f"))
+				draw_rect(tile_rect, Color("#1b1b1f"))
+			if String(current_room_data.get("rule", "")) == "darkness":
+				var light_radius := lerpf(light_economy.minimum_radius, light_economy.base_radius, light_economy.fuel / 100.0)
+				var tile_distance := Vector2(x + 15.5, y + 15.5).distance_to(player_position)
+				var darkness_alpha := clampf((tile_distance - light_radius * 0.62) / maxf(1.0, light_radius * 1.25), 0.0, 0.78)
+				if darkness_alpha > 0.01:
+					draw_rect(tile_rect, Color(0.015, 0.012, 0.02, darkness_alpha))
 	draw_rect(Rect2(24, 46, size.x - 48, size.y - 70), Color("#625b55"), false, 5.0)
 	draw_rect(Rect2(size.x * 0.5 - 38, 42, 76, 10), Color("#b28a48") if enemies.is_empty() else Color("#383438"))
 
