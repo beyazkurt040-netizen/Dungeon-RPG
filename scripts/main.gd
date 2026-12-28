@@ -532,8 +532,13 @@ func _set_mood(next_mood: String, duration: float) -> void:
 
 func _try_dodge() -> void:
 	if dodge_timer <= 0.0 and invulnerable_timer <= 0.0 and not game_over and not victory:
-		dodge_timer = DODGE_TIME
-		invulnerable_timer = 0.35
+		var profile := RankSystem.character_profile(selected_character)
+		var dodge_data: Dictionary = profile.get("dodge", {})
+		var mood_profile := MoodEngine.combat_profile(selected_character, current_mood, int(rank_state.get("rank_index", 0)))
+		dodge_timer = float(dodge_data.get("duration", DODGE_TIME))
+		invulnerable_timer = float(mood_profile.get("dodge_iframes", 0.22))
+		var dash_distance := float(dodge_data.get("distance", 110.0)) * 0.28
+		player_position += player_direction.normalized() * dash_distance
 		_play_sfx("dodge")
 
 func _check_room_exit() -> void:
