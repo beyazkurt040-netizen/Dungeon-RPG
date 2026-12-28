@@ -920,6 +920,23 @@ func _draw() -> void:
 			PixelArt.draw_boss(self, p, hit)
 		else:
 			PixelArt.draw_skeleton(self, p, hit)
+			var role := String(enemy.get("role", "bruiser"))
+			var role_color := Color("#d69b63")
+			match role:
+				"flanker":
+					role_color = Color("#d77b83")
+				"ranged":
+					role_color = Color("#b68bd9")
+				"support":
+					role_color = Color("#82c99a")
+				"tank":
+					role_color = Color("#d6bd78")
+			draw_arc(p, 18.0, 0.0, TAU, 16, role_color, 2.0)
+			if float(enemy.get("telegraph_timer", 0.0)) > 0.0:
+				if role == "tank":
+					draw_arc(p, 94.0, 0.0, TAU, 28, role_color, 3.0)
+				elif role == "ranged":
+					draw_line(p, player_position, Color(role_color.r, role_color.g, role_color.b, 0.8), 3.0)
 		var bar_width := 46.0 if enemy["boss"] else 34.0
 		draw_rect(Rect2(p.x - bar_width * 0.5, p.y - 31.0, bar_width, 4), Color("#352629"))
 		draw_rect(Rect2(p.x - bar_width * 0.5, p.y - 31.0, bar_width * float(enemy["hp"]) / float(enemy["max_hp"]), 4), Color("#b94a4a"))
