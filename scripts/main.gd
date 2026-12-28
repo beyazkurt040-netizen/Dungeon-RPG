@@ -897,7 +897,8 @@ func _choose_room_reward(choice: int) -> void:
 	queue_redraw()
 
 func _draw_main_menu(size: Vector2) -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color("#100f12"))
+	PixelArt.draw_dungeon_floor(self, size, "combat", menu_time)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.025, 0.018, 0.03, 0.62))
 	# Ruined throne-hall backdrop, moon portal and two large character silhouettes.
 	var portal_center := Vector2(size.x * 0.5, size.y * 0.70)
 	draw_circle(portal_center, 150.0 + sin(menu_time * 1.7) * 3.0, Color(0.42, 0.12, 0.16, 0.10))
@@ -924,7 +925,8 @@ func _draw_main_menu(size: Vector2) -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(0, size.y - 18), "5 KAHRAMAN | 10 ZINDAN ODASI | BOSS SAVASLARI", HORIZONTAL_ALIGNMENT_CENTER, size.x, 13, Color("#887c73"))
 
 func _draw_character_select(size: Vector2) -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color("#121114"))
+	PixelArt.draw_dungeon_floor(self, size, "combat", menu_time)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.025, 0.018, 0.03, 0.68))
 	draw_string(ThemeDB.fallback_font, Vector2(0, 42), "KAHRAMANINI SEC", HORIZONTAL_ALIGNMENT_CENTER, size.x, 27, Color("#e1c99f"))
 	var data: Dictionary = character_data[selected_character]
 	var center := Vector2(size.x * 0.5, size.y * 0.40)
