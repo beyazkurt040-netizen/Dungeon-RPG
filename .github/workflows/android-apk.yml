@@ -61,6 +61,15 @@ jobs:
           EOF
       - name: Import project
         run: Godot_v4.4.1-stable_linux.x86_64 --headless --editor --path . --quit
+      - name: Validate game startup and scripts
+        shell: bash
+        run: |
+          set -o pipefail
+          Godot_v4.4.1-stable_linux.x86_64 --headless --path . --quit-after 5 2>&1 | tee /tmp/godot-startup.log
+          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script|ERROR: Failed to load" /tmp/godot-startup.log; then
+            echo "Godot startup validation failed."
+            exit 1
+          fi
       - name: Export Android APK
         run: Godot_v4.4.1-stable_linux.x86_64 --headless --verbose --path . --export-debug "Android" build/DungeonRPG.apk
       - name: Upload APK artifact
