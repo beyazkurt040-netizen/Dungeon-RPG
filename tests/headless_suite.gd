@@ -4,6 +4,12 @@ const RankCatalog = preload("res://scripts/data/rank_catalog.gd")
 const RankSystem = preload("res://scripts/systems/rank_system.gd")
 const DungeonGraph = preload("res://scripts/systems/dungeon_graph.gd")
 const RunLedger = preload("res://scripts/systems/run_ledger.gd")
+const MoodEngine = preload("res://scripts/systems/mood_engine.gd")
+const BossDirector = preload("res://scripts/systems/boss_director.gd")
+const RelicEngine = preload("res://scripts/systems/relic_engine.gd")
+const LightEconomy = preload("res://scripts/systems/light_economy.gd")
+const EnemyBrain = preload("res://scripts/systems/enemy_brain.gd")
+const SaveService = preload("res://scripts/systems/save_service.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -13,8 +19,9 @@ func _run() -> void:
 	_test_character_matrix(failures)
 	_test_dungeon_seeds(failures)
 	_test_run_ledger(failures)
+	_test_runtime_systems(failures)
 	if failures.is_empty():
-		print("DUNGEON_TESTS: PASS characters=5 ranks=9 dungeon_seeds=300")
+		print("DUNGEON_TESTS: PASS characters=5 ranks=9 dungeon_seeds=300 runtime_systems=6")
 		quit(0)
 	else:
 		for failure in failures:
@@ -73,3 +80,48 @@ func _test_run_ledger(failures: Array[String]) -> void:
 	restored.load_from_dictionary(ledger.to_dictionary())
 	if restored.best_combo != 2 or restored.damage_dealt != 40 or restored.rooms_cleared != 1 or restored.highest_rank != "SS":
 		failures.append("Run ledger round-trip failed")
+
+func _test_runtime_systems(failures: Array[String]) -> void:
+	var furious := MoodEngine.combat_profile(0, "FURIOUS", 7)
+	var focused := MoodEngine.combat_profile(1, "FOCUSED", 2)
+	if float(furious.get("aggro_radius", 0.0)) <= 1.0 or float(focused.get("attack_cancel", 0.0)) <= 0.12:
+		failures.append("Mood combat profile failed")
+
+	var boss := BossDirector.new()
+	boss.setup(1000)
+	var phase_two := boss.apply_damage(400, 35.0)
+	var phase_three := boss.apply_damage(350, 70.0)
+	if int(phase_two.get("phase", 0)) != 2 or int(phase_three.get("phase", 0)) != 3:
+		failures.append("Boss phase transition failed")
+	if not bool(phase_three.get("stagger_ready", false)) or not boss.consume_stagger():
+		failures.append("Boss stagger window failed")
+
+	var relic_events := RelicEngine.resolve("on_dodge", ["echo_step"], ["black_bargain"])
+	if relic_events.size() != 1 or String(relic_events[0].get("effect", "")) != "shockwave":
+		failures.append("Relic trigger resolution failed")
+	var curse_events := RelicEngine.resolve("on_room_clear", [], ["black_bargain"])
+	if curse_events.size() != 1 or String(curse_events[0].get("effect", "")) != "rank_xp":
+		failures.append("Curse trigger resolution failed")
+
+	var light := LightEconomy.new()
+	light.fuel = 1.0
+	var light_state := light.tick(5.0, true)
+	if float(light_state.get("fuel", 100.0)) >= 1.0 or float(light_state.get("radius", 0.0)) < light.minimum_radius:
+		failures.append("Light economy failed")
+	if not light.spend_for_burst(0.2):
+		failures.append("Light burst spend failed")
+
+	if EnemyBrain.choose_state("support", 80.0, 0.8, 0.0, true) != EnemyBrain.State.SUPPORT:
+		failures.append("Enemy support AI state failed")
+	if EnemyBrain.choose_state("ranged", 120.0, 1.0, 0.0) != EnemyBrain.State.AIM:
+		failures.append("Enemy ranged AI state failed")
+
+	var save_path := "user://test_profile_architecture.json"
+	var payload := {"mastery":{"highest_rank":"ULTRA","best_combo":17}}
+	if not SaveService.save_profile(payload, save_path):
+		failures.append("Versioned profile save failed")
+	var restored := SaveService.load_profile(save_path)
+	if int(restored.get("profile", {}).get("mastery", {}).get("best_combo", 0)) != 17:
+		failures.append("Versioned profile load failed")
+	if FileAccess.file_exists(save_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
