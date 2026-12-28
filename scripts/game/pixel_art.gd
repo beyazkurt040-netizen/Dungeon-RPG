@@ -129,3 +129,22 @@ static func draw_character(target: CanvasItem, center: Vector2, index: int, flas
   for key in palette:
    palette[key] = Color("#fff0cf")
  _draw_sprite(target, center, HERO_VARIANTS[clampi(index, 0, 4)], palette, 5.0)
+ # Distinct equipment silhouettes: sword, twin daggers, arcane staff, heavy axe, and bow.
+ var hand := center + Vector2(27, 3)
+ match index:
+  0:
+   target.draw_line(hand, hand + Vector2(22, -27), Color("#d9dce0"), 5.0)
+   target.draw_line(hand + Vector2(14, -17), hand + Vector2(26, -7), Color("#b28a48"), 4.0)
+  1:
+   target.draw_line(center + Vector2(-24, 3), center + Vector2(-39, -17), Color("#d5d9e0"), 3.0)
+   target.draw_line(center + Vector2(24, 3), center + Vector2(39, -17), Color("#d5d9e0"), 3.0)
+  2:
+   target.draw_line(center + Vector2(27, 12), center + Vector2(27, -38), Color("#8b6747"), 5.0)
+   target.draw_circle(center + Vector2(27, -43), 9.0, Color("#71d9ed"))
+   target.draw_circle(center + Vector2(27, -43), 4.0, Color("#e6fbff"))
+  3:
+   target.draw_line(center + Vector2(23, 8), center + Vector2(43, -22), Color("#76502f"), 7.0)
+   target.draw_colored_polygon(PackedVector2Array([center + Vector2(36,-24), center + Vector2(53,-35), center + Vector2(48,-13)]), Color("#b7bec4"))
+  4:
+   target.draw_arc(center + Vector2(31, -1), 23.0, -1.4, 1.4, 16, Color("#c8b58b"), 4.0)
+   target.draw_line(center + Vector2(31, -24), center + Vector2(31, 22), Color("#8a6a45"), 3.0)
