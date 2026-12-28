@@ -70,6 +70,8 @@ jobs:
             echo "Godot startup validation failed."
             exit 1
           fi
+      - name: Run architecture regression suite
+        run: Godot_v4.4.1-stable_linux.x86_64 --headless --path . --script res://tests/headless_suite.gd
       - name: Export Android APK
         run: Godot_v4.4.1-stable_linux.x86_64 --headless --verbose --path . --export-debug "Android" build/DungeonRPG.apk
       - name: Upload APK artifact
