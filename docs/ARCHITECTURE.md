@@ -1,23 +1,85 @@
-# Dungeon RPG — Architecture foundation
+# Dungeon RPG — Sistem Mimarisi ve Denetim
 
-This document records the first modular foundation layer. The legacy playable scene remains the runtime entry point while the new systems are validated independently.
+## Denetlenen mevcut proje
 
-## Verified legacy layout
+Denetim, `architecture/rank-dungeon-foundation` dalındaki kaynak ağacına göre yapıldı.
 
-- `scenes/main.tscn` loads `scripts/main.gd`.
-- `scripts/main.gd` currently owns menu, input, combat, room spawning, reward flow, drawing and generated audio.
-- `scripts/game/progression.gd` owns level, XP, gold, HP and base damage.
-- `scripts/game/pixel_art.gd` contains code-drawn sprites.
-- Android export is configured in `export_presets.cfg`; workflows are in `.github/workflows/`.
+- `project.godot`: Godot 4 projesi; ana sahne `res://scenes/main.tscn`, 960×540 canvas-items, Android uyumlu GL Compatibility renderer. Autoload tanımı yok.
+- `scenes/main.tscn`: Tek sahne; `scripts/main.gd` ve hata durumunda gösterilmek üzere `BootFallback` CanvasLayer.
+- `scripts/main.gd`: Menü, karakter seçimi, mobil dokunmatik input, hareket, saldırı, özel yetenek, düşman güncellemesi, oda geçişi, ödül ekranı, çizim ve sentezlenmiş ses tek script içinde.
+- `scripts/game/progression.gd`: Seviye/XP/altın/HP/temel hasar.
+- `scripts/game/pixel_art.gd`: Kodla çizilen piksel karakter/düşman görselleri.
+- `export_presets.cfg`: Tek Android preset; arm64-v8a etkin, diğer ABI'ler kapalı, paket kimliği `com.dungeonrpg.game`, sürüm 0.1.2 / versionCode 3, debug anahtar yolu.
+- `.github/workflows/*.yml`: Godot headless kontrolü ve Android APK üretimi.
 
-## New modules
+Dosya ağacında bu denetim anında ayrı `.tres`, `.shader` veya ek `.tscn` oyun varlığı bulunmuyor. Bu nedenle ayrı shader materyali, sahne tabanlı oda kataloğu veya Resource tabanlı içerik verisi mevcutmuş gibi gösterilmemelidir.
 
-- `scripts/data/rank_catalog.gd`: five intentionally asymmetric class identities, resource types, attack/dodge/combo profiles, class-specific evolution branches, mutation cards and Ultra signatures.
-- `scripts/systems/rank_system.gd`: rank XP E→D→C→B→A→S→SS→ULTRA→APEX, class-specific draft pools, branch/card selection and mood-sensitive combat metadata.
-- `scripts/systems/dungeon_graph.gd`: seeded multi-route graph with main route, treasure, curse, trap, elite, boss preparation and phase-arena nodes; includes connectivity validation.
-- `scripts/systems/run_ledger.gd`: run summary counters and JSON save/load primitives.
-- `tests/headless_suite.gd`: headless matrix for five classes, full rank progression, mutation selection, run-ledger round trip and 300 deterministic dungeon seeds.
+## Yeni modüller
 
-## Integration boundary
+| Dosya | Sorumluluk |
+|---|---|
+| `scripts/data/rank_catalog.gd` | Beş sınıfa özel kaynak, saldırı, dodge, kombo, dallar, kartlar ve ULTRA imzaları |
+| `scripts/systems/rank_system.gd` | E→D→C→B→A→S→SS→ULTRA→APEX rank XP, dal/kart seçimi |
+| `scripts/systems/mood_engine.gd` | Ruh hâline göre animasyon, iptal penceresi, i-frame, aggro ve nadir kart ağırlığı profili |
+| `scripts/systems/dungeon_graph.gd` | Deterministik çok rotalı zindan, biyom profilleri, tehlike kuralları, anahtarlı kısa yol ve erişilebilirlik doğrulaması |
+| `scripts/systems/enemy_brain.gd` | Tank/menzilli/destek/flanker rolleri için AI durum seçimi |
+| `scripts/systems/boss_director.gd` | Üç faz, arena paterni, telegraph zamanlayıcısı ve stagger modeli |
+| `scripts/systems/relic_engine.gd` | Relic/curse tetikleyici çözümleme |
+| `scripts/systems/light_economy.gd` | Meşale yakıtı, görüş yarıçapı ve yakıt harcama |
+| `scripts/systems/combat_feedback.gd` | Saldırı input buffer, hit feedback zamanlayıcısı ve mikro sarsıntı |
+| `scripts/systems/object_pool.gd` | Yeniden kullanılabilir Node havuzu |
+| `scripts/systems/save_service.gd` | Şema sürümlü JSON profil kaydı ve yedek dosyadan kurtarma |
+| `scripts/systems/run_ledger.gd` | Koşu içi istatistik ve JSON dönüşümü |
+| `tests/headless_suite.gd` | Karakter, rank, 300 seed, AI, boss, relic, ışık, save/load ve dosya yükleme testleri |
 
-These modules are a tested foundation, not yet a claim that every new feature is active in the playable scene. In particular, rank-draft UI, character-specific animation/audio/shader assets, relic/curse runtime triggers, dynamic lighting, enemy telegraphs, boss phase state machine, object pooling and safe-area-aware touch layout still require scene/runtime integration and device profiling. The existing main scene remains the launch scene to protect the currently playable APK.
+## Çalışan sahneye bağlanan parçalar
+
+- Rank XP düşman öldürme ve oda temizleme ödüllerinden beslenir.
+- Rank atlamasında ilk evrim dalı, sonraki yükselişlerde sınıfa ait mutasyon kartları üç seçenekli oyun içi ekranda seçilir.
+- Rank seviyesi saldırı hasarını etkiler.
+- Mood profili saldırı animasyon/soğuma hızına ve sınıf dodge mesafesi/süresine, dodge i-frame'ine bağlanır.
+- Saldırı input buffer ve mikro hit feedback ana savaş scriptine bağlandı.
+
+## Sistem diyagramı
+
+```text
+Düşman öldürme / Oda temizleme
+          |
+          v
+   Progression XP + Rank XP
+          |
+          v
+  RankSystem + RankCatalog
+          |
+    Dal / Mutasyon seçimi
+          |
+          v
+  Saldırı hasarı + Combat profile
+          ^
+          |
+ MoodEngine <--- hasar / dodge / oda olayı
+
+Seed ---> DungeonGraph ---> oda türü / biyom / anahtar / risk
+Boss hasarı ---> BossDirector ---> faz / arena / stagger
+Olay ---> RelicEngine ---> tetikleyici etkisi
+Zaman ---> LightEconomy ---> yakıt / görüş
+Run data ---> SaveService + RunLedger
+```
+
+## Önemli sınırlar / doğrulanmamış entegrasyon
+
+Aşağıdaki sınıflar bağımsız ve headless test edilebilir modüllerdir; henüz canlı savaş/oda akışına tam bağlanmış değildir:
+
+- `DungeonGraph` çıktısı henüz `main.gd` içindeki sabit 10 oda döngüsünün yerine geçmiyor; grafik oda sahnesi üretmiyor.
+- `EnemyBrain` rol/state seçimi mevcut düşman hareket döngüsünü henüz yönetmiyor.
+- `BossDirector` modeli mevcut son boss'un hasar/AI akışına henüz bağlanmadı.
+- `RelicEngine` ve `LightEconomy` tetikleyicileri henüz oyuncu HUD/oda kuralları ile bağlanmadı.
+- `ObjectPool` altyapısı mevcut hit-effect dizisi ve düşman spawn'larında henüz kullanılmıyor.
+- `SaveService` kalıcı profil API'sidir; mevcut `RunLedger` çağrılarıyla otomatik senkronize edilmedi.
+- ULTRA için katalog imzası var; ayrı shader, animasyon, partikül ve ses varlıkları yok.
+- Safe-area/notch ölçümü, haptic cihaz testi, FPS profili ve gerçek cihaz ses dengesi bu headless ortamda kanıtlanamaz.
+- Android preset debug keystore ile imzalanıyor; mağaza/dağıtım için üretim imza anahtarı yapılandırılmış değil.
+
+## Güvenli dağıtım
+
+Yeni mimari değişiklikler ayrı geliştirme dalında ve PR içinde tutulur. Android APK yayın adımı yalnızca main push/tag olayında çalışır; PR doğrulaması Release yayınlamaz. Workflow Godot import, sahne açılışı, regresyon testi, APK export, APK imza doğrulaması ve log artifact adımlarını içerir.
