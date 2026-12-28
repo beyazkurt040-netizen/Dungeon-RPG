@@ -118,3 +118,7 @@ Kavşak ----- Ana Yol --------------------.
 - Zafer veya yenilgi ekranına geçerken kayıt tek kez tamamlanır.
 - SaveService üzerinden son koşu ve toplam koşu, zafer, öldürme, en iyi kombo ve ulaşılan en yüksek rank profile yazılır; mevcut dosya bir sonraki kayıt öncesinde yedeklenir.
 - Oyun sonu ekranında son koşunun oda, düşman ve rank özeti gösterilir.
+
+## Android build verification
+
+The development branch uses `.github/workflows/android-apk-ci.yml` to validate the Godot project and export a debug-signed Android APK. The APK is published as a workflow artifact only after export and signature verification succeed. The production Release workflow remains restricted to `main` and version tags.
