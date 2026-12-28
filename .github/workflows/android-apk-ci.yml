@@ -1,0 +1,107 @@
+name: Android APK CI
+
+on:
+  push:
+    branches:
+      - main
+      - 'architecture/**'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Build and validate Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android packages
+        run: |
+          sdkmanager --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" "cmdline-tools;latest" "cmake;3.10.2.4988404" "ndk;23.2.8568313"
+
+      - name: Install Godot 4.4.1 and export templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="4.4.1"
+          wget -q "https://github.com/godotengine/godot/releases/download/${VERSION}-stable/Godot_v${VERSION}-stable_linux.x86_64.zip" -O godot.zip
+          unzip -q godot.zip -d godot-bin
+          chmod +x godot-bin/Godot_v${VERSION}-stable_linux.x86_64
+          echo "$PWD/godot-bin" >> "$GITHUB_PATH"
+          wget -q "https://github.com/godotengine/godot/releases/download/${VERSION}-stable/Godot_v${VERSION}-stable_export_templates.tpz" -O templates.tpz
+          mkdir -p "$HOME/.local/share/godot/export_templates/${VERSION}.stable"
+          unzip -q templates.tpz -d "$HOME/.local/share/godot/export_templates/${VERSION}.stable"
+          if [ -d "$HOME/.local/share/godot/export_templates/${VERSION}.stable/templates" ]; then
+            mv "$HOME/.local/share/godot/export_templates/${VERSION}.stable/templates/"* "$HOME/.local/share/godot/export_templates/${VERSION}.stable/"
+            rmdir "$HOME/.local/share/godot/export_templates/${VERSION}.stable/templates"
+          fi
+
+      - name: Prepare temporary debug signing key
+        run: |
+          mkdir -p build
+          keytool -genkeypair -v -keystore build/debug.keystore -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+
+      - name: Configure Godot Android export paths
+        run: |
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/debug_keystore = "$GITHUB_WORKSPACE/build/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+
+      - name: Import project resources
+        run: Godot_v4.4.1-stable_linux.x86_64 --headless --editor --path . --quit
+
+      - name: Validate startup and regression suite
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p artifacts
+          Godot_v4.4.1-stable_linux.x86_64 --headless --path . --quit-after 5 2>&1 | tee artifacts/startup.log
+          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script|ERROR: Failed to load" artifacts/startup.log; then
+            echo "Startup validation failed."
+            exit 1
+          fi
+          Godot_v4.4.1-stable_linux.x86_64 --headless --path . --script res://tests/headless_suite.gd 2>&1 | tee artifacts/regression.log
+
+      - name: Export Android APK
+        run: Godot_v4.4.1-stable_linux.x86_64 --headless --verbose --path . --export-debug "Android" build/DungeonRPG.apk
+
+      - name: Verify APK signature
+        run: "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs build/DungeonRPG.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DungeonRPG-Android
+          path: build/DungeonRPG.apk
+          if-no-files-found: error
+
+      - name: Upload validation logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-validation-logs
+          path: artifacts/
+          if-no-files-found: ignore
