@@ -153,11 +153,19 @@ func _test_runtime_systems(failures: Array[String]) -> void:
 	var payload := {"mastery":{"highest_rank":"ULTRA","best_combo":17}}
 	if not SaveService.save_profile(payload, save_path):
 		failures.append("Versioned profile save failed")
+	var newer_payload := {"mastery":{"highest_rank":"APEX","best_combo":22}}
+	if not SaveService.save_profile(newer_payload, save_path):
+		failures.append("Profile backup creation failed")
+	var damaged := FileAccess.open(save_path, FileAccess.WRITE)
+	if damaged != null:
+		damaged.store_string("{broken json")
 	var restored := SaveService.load_profile(save_path)
 	if int(restored.get("profile", {}).get("mastery", {}).get("best_combo", 0)) != 17:
-		failures.append("Versioned profile load failed")
+		failures.append("Versioned profile backup recovery failed")
 	if FileAccess.file_exists(save_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
+	if FileAccess.file_exists(save_path + ".bak"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path + ".bak"))
 
 func _test_project_inventory(failures: Array[String]) -> void:
 	var script_paths: Array[String] = []
