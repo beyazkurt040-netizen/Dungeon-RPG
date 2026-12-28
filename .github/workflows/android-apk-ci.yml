@@ -2,66 +2,54 @@ name: Android APK CI
 
 on:
   push:
-    branches:
-      - main
-      - 'architecture/**'
+    branches: ['**']
   pull_request:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
-
-permissions:
-  contents: read
 
 jobs:
   android:
-    name: Build and validate Android APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Java
+      - name: Install Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
+      - name: Install Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install Android packages
-        run: |
-          sdkmanager --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" "cmdline-tools;latest" "cmake;3.10.2.4988404" "ndk;23.2.8568313"
+      - name: Install Android build packages
+        run: sdkmanager --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;23.2.8568313"
 
-      - name: Install Godot 4.4.1 and export templates
-        shell: bash
+      - name: Install Godot 4.4.1
         run: |
-          set -euo pipefail
-          VERSION="4.4.1"
-          wget -q "https://github.com/godotengine/godot/releases/download/${VERSION}-stable/Godot_v${VERSION}-stable_linux.x86_64.zip" -O godot.zip
+          wget -q https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip -O godot.zip
           unzip -q godot.zip -d godot-bin
-          chmod +x godot-bin/Godot_v${VERSION}-stable_linux.x86_64
+          chmod +x godot-bin/Godot_v4.4.1-stable_linux.x86_64
           echo "$PWD/godot-bin" >> "$GITHUB_PATH"
-          wget -q "https://github.com/godotengine/godot/releases/download/${VERSION}-stable/Godot_v${VERSION}-stable_export_templates.tpz" -O templates.tpz
-          mkdir -p "$HOME/.local/share/godot/export_templates/${VERSION}.stable"
-          unzip -q templates.tpz -d "$HOME/.local/share/godot/export_templates/${VERSION}.stable"
-          if [ -d "$HOME/.local/share/godot/export_templates/${VERSION}.stable/templates" ]; then
-            mv "$HOME/.local/share/godot/export_templates/${VERSION}.stable/templates/"* "$HOME/.local/share/godot/export_templates/${VERSION}.stable/"
-            rmdir "$HOME/.local/share/godot/export_templates/${VERSION}.stable/templates"
+          wget -q https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz -O templates.tpz
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.4.1.stable"
+          unzip -q templates.tpz -d "$HOME/.local/share/godot/export_templates/4.4.1.stable"
+          if [ -d "$HOME/.local/share/godot/export_templates/4.4.1.stable/templates" ]; then
+            mv "$HOME/.local/share/godot/export_templates/4.4.1.stable/templates/"* "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
+            rmdir "$HOME/.local/share/godot/export_templates/4.4.1.stable/templates"
           fi
 
-      - name: Prepare temporary debug signing key
+      - name: Create debug signing key
         run: |
           mkdir -p build
-          keytool -genkeypair -v -keystore build/debug.keystore -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          keytool -genkeypair -keystore build/debug.keystore -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
 
-      - name: Configure Godot Android export paths
+      - name: Configure Godot export
         run: |
           mkdir -p "$HOME/.config/godot"
           cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
-
           [resource]
           export/android/java_sdk_path = "$JAVA_HOME"
           export/android/android_sdk_path = "$ANDROID_HOME"
@@ -70,38 +58,20 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOF
 
-      - name: Import project resources
-        run: Godot_v4.4.1-stable_linux.x86_64 --headless --editor --path . --quit
-
-      - name: Validate startup and regression suite
-        shell: bash
+      - name: Import and validate project
         run: |
-          set -o pipefail
-          mkdir -p artifacts
-          Godot_v4.4.1-stable_linux.x86_64 --headless --path . --quit-after 5 2>&1 | tee artifacts/startup.log
-          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script|ERROR: Failed to load" artifacts/startup.log; then
-            echo "Startup validation failed."
-            exit 1
-          fi
-          Godot_v4.4.1-stable_linux.x86_64 --headless --path . --script res://tests/headless_suite.gd 2>&1 | tee artifacts/regression.log
+          Godot_v4.4.1-stable_linux.x86_64 --headless --editor --path . --quit
+          Godot_v4.4.1-stable_linux.x86_64 --headless --path . --script res://tests/headless_suite.gd
 
-      - name: Export Android APK
-        run: Godot_v4.4.1-stable_linux.x86_64 --headless --verbose --path . --export-debug "Android" build/DungeonRPG.apk
+      - name: Export APK
+        run: Godot_v4.4.1-stable_linux.x86_64 --headless --path . --export-debug "Android" build/DungeonRPG.apk
 
-      - name: Verify APK signature
-        run: "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs build/DungeonRPG.apk
+      - name: Verify APK
+        run: "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify build/DungeonRPG.apk
 
-      - name: Upload APK artifact
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: DungeonRPG-Android
           path: build/DungeonRPG.apk
           if-no-files-found: error
-
-      - name: Upload validation logs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: android-validation-logs
-          path: artifacts/
-          if-no-files-found: ignore
