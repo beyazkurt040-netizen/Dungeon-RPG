@@ -9,6 +9,17 @@ const DODGE_TIME := 0.22
 const ROOM_COUNT := 10
 const Progression = preload("res://scripts/game/progression.gd")
 const PixelArt = preload("res://scripts/game/pixel_art.gd")
+const RankSystem = preload("res://scripts/systems/rank_system.gd")
+const MoodEngine = preload("res://scripts/systems/mood_engine.gd")
+const CombatFeedback = preload("res://scripts/systems/combat_feedback.gd")
+const DungeonGraph = preload("res://scripts/systems/dungeon_graph.gd")
+const RelicEngine = preload("res://scripts/systems/relic_engine.gd")
+const LightEconomy = preload("res://scripts/systems/light_economy.gd")
+const BossDirector = preload("res://scripts/systems/boss_director.gd")
+const EnemyBrain = preload("res://scripts/systems/enemy_brain.gd")
+const SaveService = preload("res://scripts/systems/save_service.gd")
+const RunLedger = preload("res://scripts/systems/run_ledger.gd")
+const ObjectPool = preload("res://scripts/systems/object_pool.gd")
 
 const SFX_SAMPLE_RATE := 22050
 const DIALOGUE := [
@@ -23,6 +34,27 @@ var player_position := Vector2(480, 285)
 var player_direction := Vector2.UP
 var player_hp := PLAYER_MAX_HP
 var progression = Progression.new()
+var rank_state: Dictionary = {}
+var rank_choice_active := false
+var rank_choice_mode := "mutation"
+var rank_choice_options: Array[Dictionary] = []
+var combat_feedback = CombatFeedback.new()
+var dungeon_graph: Dictionary = {}
+var current_room_id := "main_1"
+var current_room_data: Dictionary = {}
+var visited_rooms: Dictionary = {}
+var dungeon_keys: Array[String] = []
+var path_choice_active := false
+var path_choice_options: Array[Dictionary] = []
+var owned_relics: Array[String] = []
+var owned_curses: Array[String] = []
+var light_economy = LightEconomy.new()
+var boss_director = BossDirector.new()
+var boss_stagger_timer := 0.0
+var enemy_spawn_index := 0
+var run_ledger = null
+var effect_pool = null
+var next_attack_bonus := 0
 var joystick_touch_id := -1
 var joystick_origin := Vector2.ZERO
 var joystick_vector := Vector2.ZERO
@@ -56,11 +88,11 @@ var fallback_hide_queued := false
 var current_mood := "KARARLI"
 var mood_timer := 0.0
 var character_data := [
- {"name":"KARA - MUHAFIZ","role":"DENGELI SAVASCI","story":"Eski bir kraliyet muhafizi. Kalkanini kaybetti ama yeminini degil.","hp":120,"damage":25,"speed":175.0,"color":Color("#a63d42")},
- {"name":"SERA - GOLGE","role":"HIZLI SUIKASTCI","story":"Sarayin karanlik koridorlarinda yetismis sessiz bir avci.","hp":85,"damage":34,"speed":220.0,"color":Color("#7960a6")},
- {"name":"ORIN - RUH BUYUCUSU","role":"BUYU USTASI","story":"Unutulmus yazmalari okuyabilen gezgin bir bilgin.","hp":90,"damage":30,"speed":185.0,"color":Color("#4b8f9c")},
- {"name":"BOR - YIKAN","role":"AGIR SAVASCI","story":"Kuzey madenlerinden gelen, agir silah tasiyan bir savasci.","hp":145,"damage":29,"speed":155.0,"color":Color("#a87843")},
- {"name":"LYRA - IZCI","role":"CEVIK AVCI","story":"Kayip yollarin izini suren, her tuzagi onceden fark eden izci.","hp":100,"damage":27,"speed":200.0,"color":Color("#6d9462")}
+ {"name":"KARA - KAN KESICISI","role":"GOLGE / INFAZ SUIKASTCISI","story":"Kara, eski bir cellat hanedaninin son varisi. Kan izi ve golge adimiyla hedeflerini avlar.","hp":105,"damage":30,"speed":205.0,"color":Color("#a63d42")},
+ {"name":"SERA - RITIM NISANCISI","role":"MENZILLI / ELEMENT KONTROLCUSU","story":"Sera, kuzey kulelerinin keskin nisancisi. Her atisi ritimle guclenir; buz ve prizma izleri birakir.","hp":90,"damage":27,"speed":195.0,"color":Color("#7960a6")},
+ {"name":"ORIN - SIPER MUHAFIZI","role":"TAKTIK MUHENDIS / ON CEPHE","story":"Orin, kusatma hatlarinda yetismis bir muhendis. Darbeleri kinetik yuke cevirip siperini dusmanlara karsi kullanir.","hp":135,"damage":24,"speed":165.0,"color":Color("#4b8f9c")},
+ {"name":"BOR - YIKAN","role":"MOMENTUM / YIKIM SAVASCISI","story":"Bor, kuzey madenlerinin zincirlerinden kurtuldu. Her darbede ivme ve ofke biriktiren bir yikim savascisi.","hp":145,"damage":32,"speed":155.0,"color":Color("#a87843")},
+ {"name":"LYRA - REZONANS MISTIGI","role":"AKIS / ZINCIRLEME BUYUCU","story":"Lyra, kayip bir tapinagin son muhafizi. Ruh akislarini muhurleyerek alanlari ve elementleri birbirine baglar.","hp":100,"damage":28,"speed":185.0,"color":Color("#6d9462")}
 ]
 
 func _ready() -> void:
@@ -70,11 +102,13 @@ func _ready() -> void:
 	game_state = "menu"
 	set_process(true)
 	set_process_input(true)
-	# The boot overlay must not depend on _draw() completing.
-	var boot_overlay := get_node_or_null("BootFallback")
-	if boot_overlay != null:
-		boot_overlay.hide()
-	print("DUNGEON_BOOT: fallback overlay hidden from _ready")
+	# Keep the fallback visible until the first successful menu draw.
+	# If rendering fails, the player sees this diagnostic instead of a blank screen.
+	print("DUNGEON_BOOT: waiting for first successful draw")
+	effect_pool = ObjectPool.new()
+	effect_pool.name = "CombatEffectPool"
+	add_child(effect_pool)
+	effect_pool.configure_data_capacity(256)
 	queue_redraw()
 	_initialize_audio_after_first_frame()
 
@@ -84,7 +118,7 @@ func _initialize_audio_after_first_frame() -> void:
 	_setup_audio()
 
 func _setup_audio() -> void:
-	for kind in ["swing", "hit", "hurt", "dodge", "ambient"]:
+	for kind in ["swing", "hit", "hurt", "dodge", "magic", "ambient"]:
 		var player := AudioStreamPlayer.new()
 		player.name = "SFX_" + kind
 		add_child(player)
@@ -99,7 +133,8 @@ func _setup_audio() -> void:
 				"swing": [260.0, 0.16],
 				"hit": [105.0, 0.13],
 				"hurt": [78.0, 0.24],
-				"dodge": [420.0, 0.12]
+				"dodge": [420.0, 0.12],
+				"magic": [620.0, 0.28]
 			}
 			player.stream = _make_tone(settings[kind][0], settings[kind][1], 0.32, false)
 
@@ -173,6 +208,24 @@ func _start_game() -> void:
 	game_state = "game"
 	var data: Dictionary = character_data[selected_character]
 	progression = Progression.new()
+	rank_state = RankSystem.create_state(selected_character)
+	var run_seed := int(Time.get_unix_time_from_system())
+	dungeon_graph = DungeonGraph.generate(run_seed, 1)
+	run_ledger = RunLedger.new()
+	run_ledger.character_id = selected_character
+	run_ledger.seed_value = run_seed
+	run_ledger.started_unix = run_seed
+	current_room_id = "entrance"
+	visited_rooms = {"entrance": true}
+	dungeon_keys.clear()
+	owned_relics.clear()
+	owned_curses.clear()
+	light_economy = LightEconomy.new()
+	next_attack_bonus = 0
+	path_choice_active = false
+	path_choice_options.clear()
+	rank_choice_active = false
+	rank_choice_options.clear()
 	progression.max_hp = int(data["hp"])
 	progression.attack_damage = int(data["damage"])
 	player_hp = progression.max_hp
@@ -190,10 +243,12 @@ func _start_game() -> void:
 func _buy_upgrade(kind: String) -> void:
 	if kind == "weapon" and progression.gold >= 35:
 		progression.gold -= 35
+		_fire_relic_event("on_gold_spend")
 		progression.attack_damage += 5
 		room_message = "SILAH BILEYLENDI: +5 HASAR"
 	elif kind == "armor" and progression.gold >= 30:
 		progression.gold -= 30
+		_fire_relic_event("on_gold_spend")
 		progression.max_hp += 20
 		player_hp = mini(progression.max_hp, player_hp + 20)
 		room_message = "ZIRH GUCLENDI: +20 CAN"
@@ -234,6 +289,20 @@ func _input(event: InputEvent) -> void:
 			elif game_state == "select" and event.keycode in [KEY_RIGHT, KEY_D]:
 				selected_character = (selected_character + 1) % character_data.size()
 			queue_redraw()
+		return
+	if rank_choice_active:
+		if event is InputEventScreenTouch and event.pressed:
+			var choice_width := get_viewport_rect().size.x
+			_choose_rank_choice(clampi(int(event.position.x / (choice_width / 3.0)), 0, 2))
+		elif event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_1, KEY_2, KEY_3]:
+			_choose_rank_choice(int(event.keycode - KEY_1))
+		return
+	if path_choice_active:
+		if event is InputEventScreenTouch and event.pressed:
+			var path_width := get_viewport_rect().size.x
+			_choose_dungeon_path(clampi(int(event.position.x / (path_width / 3.0)), 0, 2))
+		elif event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_1, KEY_2, KEY_3]:
+			_choose_dungeon_path(int(event.keycode - KEY_1))
 		return
 	if reward_choice_active:
 		if event is InputEventScreenTouch and event.pressed:
@@ -283,13 +352,21 @@ func _process(delta: float) -> void:
 	if game_state != "game":
 		queue_redraw()
 		return
-	if dialogue_active or reward_choice_active:
+	if dialogue_active or reward_choice_active or rank_choice_active or path_choice_active:
 		queue_redraw()
 		return
 	if game_over or victory:
 		queue_redraw()
 		return
 	attack_cooldown = maxf(0.0, attack_cooldown - delta)
+	var in_darkness := String(current_room_data.get("rule", "")) == "darkness"
+	light_economy.tick(delta, in_darkness)
+	boss_director.tick(delta)
+	boss_stagger_timer = maxf(0.0, boss_stagger_timer - delta)
+	combat_feedback.tick(delta)
+	if attack_cooldown <= 0.0 and not combat_feedback.buffered_action.is_empty():
+		if combat_feedback.consume_buffered_action() == "attack":
+			_try_attack()
 	special_cooldown = maxf(0.0, special_cooldown - delta * (1.2 if current_mood == "KARARLI" else 1.0))
 	if mood_timer > 0.0:
 		mood_timer = maxf(0.0, mood_timer - delta)
@@ -302,6 +379,7 @@ func _process(delta: float) -> void:
 		hit_effects[i]["pos"] = hit_effects[i]["pos"] + hit_effects[i]["velocity"] * delta
 		hit_effects[i]["velocity"] = hit_effects[i]["velocity"] * 0.88
 		if float(hit_effects[i]["life"]) <= 0.0:
+			effect_pool.release_data(hit_effects[i])
 			hit_effects.remove_at(i)
 	dodge_timer = maxf(0.0, dodge_timer - delta)
 	invulnerable_timer = maxf(0.0, invulnerable_timer - delta)
@@ -335,78 +413,213 @@ func _reset_game() -> void:
 
 func _spawn_room() -> void:
 	enemies.clear()
+	enemy_spawn_index = 0
 	room_reward_paid = false
 	reward_choice_active = false
+	path_choice_active = false
 	player_position = Vector2(480, 285)
-	if room_number == ROOM_COUNT:
+	current_room_data = {}
+	for room in dungeon_graph.get("nodes", []):
+		if String(room.get("id", "")) == current_room_id:
+			current_room_data = room
+			break
+	if current_room_data.is_empty():
+		push_error("Dungeon room node missing: " + current_room_id)
+		game_over = true
+		return
+	var room_type := String(current_room_data.get("type", "combat"))
+	var danger := int(current_room_data.get("danger", 1))
+	if room_type == "boss":
+		boss_director = BossDirector.new()
+		boss_director.setup(1050)
+		boss_stagger_timer = 0.0
 		_add_enemy(Vector2(480, 175), 1050, 58.0, Color("#a63d42"), true)
 		_add_enemy(Vector2(340, 190), 210, 42.0, Color("#76505c"), false)
 		_add_enemy(Vector2(620, 190), 210, 42.0, Color("#76505c"), false)
 		_add_enemy(Vector2(480, 340), 260, 36.0, Color("#76505c"), false)
-	else:
-		var count := mini(4 + room_number, 12)
+	elif room_type not in ["treasure", "boss_prep", "corridor"]:
+		var count := clampi(2 + danger + room_number / 2, 2, 9)
 		for i in range(count):
 			var angle := TAU * float(i) / float(count)
-			var spawn_pos := Vector2(480, 285) + Vector2.RIGHT.rotated(angle) * (115.0 + float(i % 3) * 22.0)
-			_add_enemy(spawn_pos, 52 + room_number * 13, 38.0 + room_number * 2.0, Color("#8b7770"), false)
-	room_message = "BOSS ODASI" if room_number == ROOM_COUNT else "ODA %d" % room_number
+			var spawn_pos := Vector2(480, 285) + Vector2.RIGHT.rotated(angle) * (105.0 + float(i % 3) * 24.0)
+			_add_enemy(spawn_pos, 52 + danger * 16, 36.0 + danger * 3.0, Color("#8b7770"), false)
+	var biome_name := String(dungeon_graph.get("biome", "unknown")).to_upper()
+	room_message = "%s  |  %s" % [room_type.to_upper(), biome_name]
 	message_timer = 1.8
 
 func _add_enemy(pos: Vector2, hp: int, speed: float, tint: Color, is_boss: bool) -> void:
-	enemies.append({"pos": pos, "hp": hp, "max_hp": hp, "speed": speed, "tint": tint, "boss": is_boss, "xp": 100 if is_boss else 20, "gold": 50 if is_boss else 5 + room_number * 2, "hit_timer": 0.0, "attack_timer": 0.0, "knockback": Vector2.ZERO})
+	var roles := ["bruiser", "flanker", "ranged", "support", "tank"]
+	var role: String = "boss" if is_boss else String(roles[enemy_spawn_index % roles.size()])
+	enemy_spawn_index += 1
+	enemies.append({"pos": pos, "hp": hp, "max_hp": hp, "speed": speed, "tint": tint, "boss": is_boss, "role": role, "strafe_side": -1.0 if enemy_spawn_index % 2 == 0 else 1.0, "xp": 100 if is_boss else 20, "gold": 50 if is_boss else 5 + room_number * 2, "hit_timer": 0.0, "attack_timer": 0.0, "telegraph_timer": 0.0, "knockback": Vector2.ZERO})
 
 func _update_enemies(delta: float) -> void:
 	for i in range(enemies.size() - 1, -1, -1):
 		var enemy: Dictionary = enemies[i]
 		enemy["hit_timer"] = maxf(0.0, float(enemy["hit_timer"]) - delta)
 		enemy["attack_timer"] = maxf(0.0, float(enemy["attack_timer"]) - delta)
+		var was_telegraphing := float(enemy.get("telegraph_timer", 0.0)) > 0.0
+		enemy["telegraph_timer"] = maxf(0.0, float(enemy.get("telegraph_timer", 0.0)) - delta)
 		var enemy_pos: Vector2 = enemy["pos"]
 		var offset := player_position - enemy_pos
 		var distance := offset.length()
-		if distance > (48.0 if enemy["boss"] else 30.0):
-			if distance > 0.01:
-				var chase_speed := float(enemy["speed"])
-				if enemy["boss"]:
-					var boss_ratio := float(enemy["hp"]) / float(enemy["max_hp"])
-					chase_speed *= 1.0 if boss_ratio > 0.55 else 1.45
+		if bool(enemy["boss"]):
+			if boss_stagger_timer <= 0.0 and not was_telegraphing and float(enemy["attack_timer"]) <= 0.0 and distance <= 190.0:
+				var pattern: String = String(["ring_burst", "cross_lanes", "fractured_core"][clampi(boss_director.phase - 1, 0, 2)])
+				enemy["telegraph_timer"] = 0.9
+				boss_director.begin_telegraph(pattern, 0.9)
+			elif was_telegraphing and float(enemy["telegraph_timer"]) <= 0.0:
+				_resolve_boss_attack(enemy_pos, distance)
+				enemy["attack_timer"] = 1.35
+			if distance > 48.0 and boss_stagger_timer <= 0.0 and not was_telegraphing and distance > 0.01:
+				var boss_ratio := float(enemy["hp"]) / float(enemy["max_hp"])
+				var chase_speed := float(enemy["speed"]) * (1.0 if boss_ratio > 0.55 else 1.45)
 				enemy_pos += offset.normalized() * chase_speed * delta
-		elif float(enemy["attack_timer"]) <= 0.0 and invulnerable_timer <= 0.0:
-			var raw_damage := 18 if enemy["boss"] else 8
-			var mood_guard := 0.25 if current_mood == "HUZUNLU" else 0.0
-			var damage := maxi(1, int(round(float(raw_damage - defense) * (1.0 - mood_guard))))
-			player_hp = maxi(0, player_hp - damage)
-			_set_mood("HUZUNLU" if player_hp <= int(progression.max_hp * 0.30) else "OFKELI", 5.0)
-			_spawn_hit_effect(player_position, "-%d" % damage, Color("#ff6b70"))
-			_play_sfx("hurt")
-			enemy["attack_timer"] = 1.15 if enemy["boss"] else 1.0
-			invulnerable_timer = 0.55
-			if player_hp <= 0:
-				game_over = true
+		else:
+			var role := String(enemy.get("role", "bruiser"))
+			var ally_needs_support := _nearest_wounded_ally(enemy_pos) >= 0
+			var ai_state := EnemyBrain.choose_state(role, distance, float(enemy["hp"]) / float(enemy["max_hp"]), float(enemy["attack_timer"]), ally_needs_support)
+			match ai_state:
+				EnemyBrain.State.APPROACH:
+					if distance > 0.01:
+						enemy_pos += offset.normalized() * float(enemy["speed"]) * delta
+				EnemyBrain.State.FLANK:
+					if distance > 0.01:
+						var tangent := Vector2(-offset.y, offset.x).normalized() * float(enemy.get("strafe_side", 1.0))
+						var radial := offset.normalized() * (0.65 if distance > 100.0 else -0.25)
+						enemy_pos += (tangent * 0.82 + radial).normalized() * float(enemy["speed"]) * delta
+				EnemyBrain.State.AIM:
+					if distance < 112.0 and distance > 0.01:
+						enemy_pos -= offset.normalized() * float(enemy["speed"]) * 0.65 * delta
+					if distance <= 255.0 and float(enemy["attack_timer"]) <= 0.0 and not was_telegraphing:
+						enemy["telegraph_timer"] = 0.72
+				EnemyBrain.State.SUPPORT:
+					var ally_index := _nearest_wounded_ally(enemy_pos)
+					if ally_index >= 0:
+						var ally: Dictionary = enemies[ally_index]
+						if enemy_pos.distance_to(ally["pos"]) > 46.0:
+							enemy_pos += (ally["pos"] - enemy_pos).normalized() * float(enemy["speed"]) * delta
+						elif float(enemy["attack_timer"]) <= 0.0:
+							ally["hp"] = mini(int(ally["max_hp"]), int(ally["hp"]) + 28)
+							ally["hit_timer"] = 0.25
+							enemies[ally_index] = ally
+							enemy["attack_timer"] = 4.5
+							_spawn_hit_effect(ally["pos"], "+28", Color("#83c99a"))
+					elif distance > 0.01:
+						enemy_pos -= offset.normalized() * float(enemy["speed"]) * 0.7 * delta
+				EnemyBrain.State.TELEGRAPH:
+					if distance > 0.01:
+						enemy_pos += offset.normalized() * float(enemy["speed"]) * 0.35 * delta
+					if not was_telegraphing and float(enemy["attack_timer"]) <= 0.0:
+						enemy["telegraph_timer"] = 0.85
+				EnemyBrain.State.ATTACK:
+					if distance > 0.01:
+						enemy_pos += offset.normalized() * float(enemy["speed"]) * delta
+			if was_telegraphing and float(enemy["telegraph_timer"]) <= 0.0:
+				if role == "ranged":
+					if distance <= 285.0:
+						_apply_player_damage(11)
+						_spawn_hit_effect(player_position, "UZAK VURUS", Color("#c58ee0"))
+				elif role == "tank":
+					if distance <= 94.0:
+						_apply_player_damage(15)
+						_spawn_hit_effect(player_position, "AGIR DARBE", Color("#e0a35f"))
+				enemy["attack_timer"] = 2.1 if role == "tank" else 1.7
+			elif distance <= 32.0 and role in ["bruiser", "flanker"] and float(enemy["attack_timer"]) <= 0.0:
+				_apply_player_damage(8)
+				enemy["attack_timer"] = 1.1
 		var knockback: Vector2 = enemy.get("knockback", Vector2.ZERO)
 		enemy_pos += knockback * delta
 		enemy["knockback"] = knockback.move_toward(Vector2.ZERO, 520.0 * delta)
 		enemy["pos"] = enemy_pos
 		enemies[i] = enemy
 
+func _nearest_wounded_ally(from_position: Vector2) -> int:
+	var best_index := -1
+	var best_distance := 180.0
+	for ally_index in range(enemies.size()):
+		var ally: Dictionary = enemies[ally_index]
+		if bool(ally.get("boss", false)) or int(ally["hp"]) >= int(ally["max_hp"]):
+			continue
+		var distance := from_position.distance_to(ally["pos"])
+		if distance < best_distance:
+			best_distance = distance
+			best_index = ally_index
+	return best_index
+
+func _apply_player_damage(raw_damage: int) -> void:
+	if invulnerable_timer > 0.0:
+		return
+	var mood_guard := 0.25 if current_mood == "HUZUNLU" else 0.0
+	var damage := maxi(1, int(round(float(raw_damage - defense) * (1.0 - mood_guard))))
+	player_hp = maxi(0, player_hp - damage)
+	if run_ledger != null:
+		run_ledger.record_damage_taken(damage)
+	if player_hp <= int(progression.max_hp * 0.30):
+		next_attack_bonus = mini(40, next_attack_bonus + _fire_relic_event("on_low_hp"))
+	_set_mood("HUZUNLU" if player_hp <= int(progression.max_hp * 0.30) else "OFKELI", 5.0)
+	_spawn_hit_effect(player_position, "-%d" % damage, Color("#ff6b70"))
+	_play_sfx("hurt")
+	invulnerable_timer = 0.55
+	if player_hp <= 0:
+		game_over = true
+		_save_run_result(false)
+
+func _resolve_boss_attack(boss_position: Vector2, distance: float) -> void:
+	if invulnerable_timer > 0.0 or boss_stagger_timer > 0.0:
+		return
+	var phase: int = int(boss_director.phase)
+	var hits := false
+	if phase == 1:
+		hits = distance <= 150.0
+	elif phase == 2:
+		var delta_position := player_position - boss_position
+		hits = absf(delta_position.x) <= 58.0 or absf(delta_position.y) <= 58.0
+	else:
+		hits = distance <= 205.0
+	if hits:
+		_apply_player_damage(18 if phase < 3 else 25)
+		_spawn_hit_effect(boss_position, "BOSS FAZI %d" % phase, Color("#d77b83"))
+
+
 func _damage_enemy(index: int, amount: int, force: float) -> void:
 	var enemy: Dictionary = enemies[index]
+	if bool(enemy.get("boss", false)):
+		var boss_result := boss_director.apply_damage(amount, maxf(4.0, float(amount) * 0.35))
+		if bool(boss_result.get("phase_changed", false)):
+			room_message = "BOSS FAZI %d: %s" % [boss_director.phase, boss_director.arena_pattern.to_upper()]
+			message_timer = 2.0
+		if bool(boss_result.get("stagger_ready", false)) and boss_director.consume_stagger():
+			boss_stagger_timer = 1.8
+			enemy["telegraph_timer"] = 0.0
+			boss_director.telegraph = ""
+			boss_director.telegraph_left = 0.0
+			room_message = "BOSS SARSILDI! SALDIRI FIRSATI"
+			message_timer = 1.8
+	combat_feedback.add_hit_feedback(float(amount) / 55.0)
 	var offset: Vector2 = enemy["pos"] - player_position
 	enemy["hp"] = int(enemy["hp"]) - amount
 	enemy["hit_timer"] = 0.24
 	enemy["knockback"] = offset.normalized() * force
 	_spawn_hit_effect(enemy["pos"], str(amount), Color("#ffe09a"))
 	_play_sfx("hit")
+	run_ledger.record_hit(amount)
 	if int(enemy["hp"]) <= 0:
+		run_ledger.record_kill()
 		_grant_enemy_rewards(enemy)
 		enemies.remove_at(index)
 	else:
 		enemies[index] = enemy
 
 func _try_attack() -> void:
-	if attack_cooldown > 0.0 or game_over or victory or reward_choice_active:
+	if attack_cooldown > 0.0:
+		combat_feedback.buffer_action("attack")
+		return
+	if game_over or victory or reward_choice_active or rank_choice_active:
 		return
 	var data: Dictionary = character_data[selected_character]
-	attack_cooldown = ATTACK_COOLDOWN * (0.72 if selected_character == 1 else 1.0)
+	var combat_profile := MoodEngine.combat_profile(selected_character, current_mood, int(rank_state.get("rank_index", 0)))
+	attack_cooldown = ATTACK_COOLDOWN * (0.72 if selected_character == 1 else 1.0) / maxf(0.5, float(combat_profile.get("animation_speed", 1.0)))
 	attack_flash = 0.22
 	attack_animation_timer = 0.22
 	_play_sfx("swing")
@@ -416,24 +629,29 @@ func _try_attack() -> void:
 		var distance := offset.length()
 		var in_front := distance > 0.01 and player_direction.dot(offset / distance) >= 0.35
 		var reach := 82.0
-		var damage: int = progression.attack_damage
+		var damage: int = int(round(float(progression.attack_damage) * (1.0 + float(rank_state.get("rank_index", 0)) * 0.025)))
 		if current_mood == "OFKELI":
 			damage = int(round(float(damage) * 1.25))
 		match selected_character:
 			1:
-				reach = 88.0
+				reach = 280.0
 				damage = int(damage * 0.82)
 			2:
-				reach = 245.0
-				damage = int(damage * 0.95)
+				reach = 96.0
+				damage = int(damage * 1.05)
 			3:
-				reach = 92.0
-				damage = int(damage * 1.55)
+				reach = 104.0
+				damage = int(damage * 1.35)
 			4:
-				reach = 280.0
-				damage = int(damage * 0.78)
+				reach = 235.0
+				damage = int(damage * 0.90)
 		if distance <= reach and in_front:
-			_damage_enemy(i, damage, 180.0 if selected_character == 3 else 110.0)
+			var final_damage := damage + next_attack_bonus
+			next_attack_bonus = 0
+			if randf() < 0.10 + float(rank_state.get("rank_index", 0)) * 0.005:
+				final_damage = int(round(float(final_damage) * 1.55)) + _fire_relic_event("on_crit")
+				_spawn_hit_effect(enemy["pos"], "KRITIK", Color("#ffe36e"))
+			_damage_enemy(i, final_damage, 180.0 if selected_character == 3 else 110.0)
 	if selected_character == 2:
 		_play_sfx("magic")
 	if enemies.is_empty():
@@ -441,44 +659,64 @@ func _try_attack() -> void:
 		message_timer = 2.5
 
 func _use_special() -> void:
-	if special_cooldown > 0.0 or game_over or victory or reward_choice_active:
+	if special_cooldown > 0.0 or game_over or victory or reward_choice_active or rank_choice_active:
 		return
 	special_cooldown = 8.0
 	_play_sfx("magic")
 	match selected_character:
 		0:
-			defense += 2
-			player_hp = mini(progression.max_hp, player_hp + 18)
-			room_message = "KALKAN YEMINI: SAVUNMA +2"
+			var target_index := -1
+			var target_distance := 260.0
+			for i in range(enemies.size()):
+				var distance: float = player_position.distance_to(enemies[i]["pos"])
+				if distance < target_distance:
+					target_distance = distance
+					target_index = i
+			if target_index >= 0:
+				player_position = enemies[target_index]["pos"] - player_direction * 28.0
+				_damage_enemy(target_index, int(progression.attack_damage * 2.1), 260.0)
+			room_message = "KIZIL GOLGE: ARKA KESIK"
 		1:
+			var volley_hits := 0
 			for i in range(enemies.size() - 1, -1, -1):
-				if enemies[i]["pos"].distance_to(player_position) < 155.0:
-					_damage_enemy(i, int(progression.attack_damage * 1.8), 340.0)
-			room_message = "GOLGE PATLAMASI"
+				var offset: Vector2 = enemies[i]["pos"] - player_position
+				if volley_hits < 3 and offset.length() < 285.0 and player_direction.dot(offset.normalized()) > 0.25:
+					_damage_enemy(i, int(progression.attack_damage * 1.45), 180.0)
+					volley_hits += 1
+			room_message = "PRIZMA: UC ATIŞLIK YAYLIM"
 		2:
+			defense += 3
+			player_hp = mini(progression.max_hp, player_hp + 12)
 			for i in range(enemies.size() - 1, -1, -1):
-				if enemies[i]["pos"].distance_to(player_position) < 230.0:
-					_damage_enemy(i, int(progression.attack_damage * 2.1), 230.0)
-			room_message = "RUH ALEVI"
+				if enemies[i]["pos"].distance_to(player_position) < 112.0:
+					_damage_enemy(i, int(progression.attack_damage * 1.25), 220.0)
+			room_message = "KINETIK SIPER: KARSI SARSINTI"
 		3:
 			for i in range(enemies.size() - 1, -1, -1):
 				if enemies[i]["pos"].distance_to(player_position) < 175.0:
 					_damage_enemy(i, int(progression.attack_damage * 2.4), 420.0)
-			room_message = "YER SARSINTISI"
+			room_message = "TITAN DARBE: YER SARSINTISI"
 		4:
-			var remaining := mini(3, enemies.size())
-			for i in range(remaining - 1, -1, -1):
-				_damage_enemy(i, int(progression.attack_damage * 1.55), 180.0)
-			room_message = "UC OK SALVOSU"
+			var chain_hits := 0
+			for i in range(enemies.size() - 1, -1, -1):
+				if chain_hits < 4 and enemies[i]["pos"].distance_to(player_position) < 245.0:
+					_damage_enemy(i, int(progression.attack_damage * 1.75), 190.0)
+					chain_hits += 1
+			room_message = "HIPER REZONANS: ZINCIR REAKSIYONU"
 	message_timer = 2.0
 	_spawn_hit_effect(player_position, "OZEL YETENEK", Color("#8ce7f2"))
 
 func _spawn_hit_effect(pos: Vector2, label_text: String, tint: Color) -> void:
-	hit_effects.append({"pos": pos, "velocity": Vector2(0, -34), "life": 0.62, "max_life": 0.62, "text": label_text, "color": tint})
+	_emit_pooled_hit_effect({"pos": pos, "velocity": Vector2(0, -34), "life": 0.62, "max_life": 0.62, "text": label_text, "color": tint})
 	for i in range(7):
 		var angle := randf_range(0.0, TAU)
 		var speed := randf_range(45.0, 145.0)
-		hit_effects.append({"pos": pos, "velocity": Vector2.RIGHT.rotated(angle) * speed, "life": randf_range(0.18, 0.34), "max_life": 0.34, "text": "", "color": tint})
+		_emit_pooled_hit_effect({"pos": pos, "velocity": Vector2.RIGHT.rotated(angle) * speed, "life": randf_range(0.18, 0.34), "max_life": 0.34, "text": "", "color": tint})
+
+func _emit_pooled_hit_effect(values: Dictionary) -> void:
+	var effect: Dictionary = effect_pool.acquire_data(values)
+	if not effect.is_empty():
+		hit_effects.append(effect)
 
 func _grant_enemy_rewards(enemy: Dictionary) -> void:
 	total_kills += 1
@@ -489,6 +727,9 @@ func _grant_enemy_rewards(enemy: Dictionary) -> void:
 	if current_mood == "MUTLU":
 		gold_reward = int(round(float(gold_reward) * 1.25))
 	var levels_gained: int = progression.grant_rewards(xp_reward, gold_reward)
+	var rank_result := RankSystem.grant_xp(rank_state, maxi(1, int(xp_reward * 0.35)))
+	if int(rank_result.get("rank_ups", 0)) > 0:
+		_open_rank_choice()
 	room_message = "+%d XP   +%d ALTIN" % [xp_reward, gold_reward]
 	message_timer = 1.5
 	if levels_gained > 0:
@@ -511,29 +752,129 @@ func _set_mood(next_mood: String, duration: float) -> void:
 
 func _try_dodge() -> void:
 	if dodge_timer <= 0.0 and invulnerable_timer <= 0.0 and not game_over and not victory:
-		dodge_timer = DODGE_TIME
-		invulnerable_timer = 0.35
+		var profile := RankSystem.character_profile(selected_character)
+		var dodge_data: Dictionary = profile.get("dodge", {})
+		var mood_profile := MoodEngine.combat_profile(selected_character, current_mood, int(rank_state.get("rank_index", 0)))
+		dodge_timer = float(dodge_data.get("duration", DODGE_TIME))
+		invulnerable_timer = float(mood_profile.get("dodge_iframes", 0.22))
+		var dash_distance := float(dodge_data.get("distance", 110.0)) * 0.28
+		player_position += player_direction.normalized() * dash_distance
+		combat_feedback.add_hit_feedback(0.25, 0.08)
+		_fire_relic_event("on_dodge")
+		_set_mood("KARARLI", 2.5)
 		_play_sfx("dodge")
 
 func _check_room_exit() -> void:
 	if enemies.is_empty() and not room_reward_paid:
 		room_reward_paid = true
+		if run_ledger != null:
+			run_ledger.record_room()
 		var bonus_gold := 24 + room_number * 8
 		var bonus_xp := 35 + room_number * 14
 		progression.gold += bonus_gold
 		var gained: int = progression.grant_rewards(bonus_xp, 0)
+		var rank_result := RankSystem.grant_xp(rank_state, 45 + room_number * 5)
+		if int(rank_result.get("rank_ups", 0)) > 0:
+			_open_rank_choice()
+		_fire_relic_event("on_room_clear")
 		if gained > 0:
 			player_hp = mini(progression.max_hp, player_hp + 20 * gained)
 		reward_choice_active = true
 		room_message = "ODA TEMIZLENDI: +%d XP  +%d ALTIN" % [bonus_xp, bonus_gold]
 		message_timer = 3.0
-	if enemies.is_empty() and not reward_choice_active and player_position.y < 66.0:
-		if room_number >= ROOM_COUNT:
-			victory = true
-			room_message = "ZINDAN TAMAMLANDI"
-		else:
-			room_number += 1
-			_spawn_room()
+	if enemies.is_empty() and not reward_choice_active and not path_choice_active and player_position.y < 66.0:
+		_open_dungeon_path_choice()
+
+func _fire_relic_event(trigger: String) -> int:
+	var bonus_damage := 0
+	var events := RelicEngine.resolve(trigger, owned_relics, owned_curses)
+	for event in events:
+		var effect := String(event.get("effect", ""))
+		var power := int(event.get("power", 0))
+		match effect:
+			"shockwave":
+				for enemy_index in range(enemies.size() - 1, -1, -1):
+					if player_position.distance_to(enemies[enemy_index]["pos"]) <= 112.0:
+						_damage_enemy(enemy_index, power, 210.0)
+			"bonus_damage", "shadow_damage":
+				bonus_damage += power
+			"attack_speed":
+				attack_cooldown = maxf(0.0, attack_cooldown - float(power) / 100.0)
+			"temporary_shield":
+				defense += 1
+			"heal":
+				player_hp = mini(progression.max_hp, player_hp + power)
+			"rank_xp":
+				if String(event.get("kind", "")) == "curse" and String(event.get("cost", "")) == "max_hp":
+					progression.max_hp = maxi(40, progression.max_hp - int(event.get("cost_value", 0)))
+					player_hp = mini(player_hp, progression.max_hp)
+				var rank_result := RankSystem.grant_xp(rank_state, power)
+				if int(rank_result.get("rank_ups", 0)) > 0:
+					_open_rank_choice()
+			"gold_echo":
+				progression.gold += power
+	return bonus_damage
+
+func _save_run_result(won: bool) -> void:
+	if run_ledger == null or String(run_ledger.result) != "in_progress":
+		return
+	var final_rank := RankSystem.rank_name(rank_state) if not rank_state.is_empty() else "E"
+	run_ledger.finish(won, final_rank)
+	run_ledger.rooms_cleared = maxi(run_ledger.rooms_cleared, room_number - 1)
+	run_ledger.enemies_killed = total_kills
+	var loaded := SaveService.load_profile()
+	var profile: Dictionary = loaded.get("profile", {})
+	var mastery: Dictionary = profile.get("mastery", {})
+	mastery["total_runs"] = int(mastery.get("total_runs", 0)) + 1
+	mastery["total_victories"] = int(mastery.get("total_victories", 0)) + (1 if won else 0)
+	mastery["total_kills"] = int(mastery.get("total_kills", 0)) + run_ledger.enemies_killed
+	mastery["best_combo"] = maxi(int(mastery.get("best_combo", 0)), run_ledger.best_combo)
+	mastery["highest_rank_index"] = maxi(int(mastery.get("highest_rank_index", 0)), int(rank_state.get("rank_index", 0)))
+	profile["mastery"] = mastery
+	profile["last_run"] = run_ledger.to_dictionary()
+	SaveService.save_profile(profile)
+
+func _open_dungeon_path_choice() -> void:
+	if current_room_id == "boss":
+		victory = true
+		_save_run_result(true)
+		room_message = "ZINDAN TAMAMLANDI"
+		queue_redraw()
+		return
+	path_choice_options = DungeonGraph.available_next_rooms(dungeon_graph, current_room_id, visited_rooms, dungeon_keys)
+	if path_choice_options.is_empty():
+		push_error("No reachable next dungeon room from: " + current_room_id)
+		game_over = true
+		_save_run_result(false)
+		return
+	path_choice_active = true
+	queue_redraw()
+
+func _choose_dungeon_path(choice: int) -> void:
+	if not path_choice_active or path_choice_options.is_empty():
+		return
+	var selected_index := clampi(choice, 0, path_choice_options.size() - 1)
+	var selected_room: Dictionary = path_choice_options[selected_index]
+	current_room_id = String(selected_room.get("id", ""))
+	visited_rooms[current_room_id] = true
+	room_number = visited_rooms.size()
+	if String(selected_room.get("key_drop", "")) == "ritual_key" and not ("ritual_key" in dungeon_keys):
+		dungeon_keys.append("ritual_key")
+		room_message = "RITUAL ANAHTARI BULUNDU"
+	if String(selected_room.get("type", "")) == "treasure":
+		for relic_id in ["echo_step", "glass_fang", "golden_heart"]:
+			if not (relic_id in owned_relics):
+				owned_relics.append(relic_id)
+		light_economy.add_fuel(25.0)
+	if String(selected_room.get("type", "")) == "cursed_ritual" and not ("black_bargain" in owned_curses):
+		owned_curses.append("black_bargain")
+		light_economy.base_radius *= 0.75
+		room_message = "KARA PAZAR: LANET ALINDI, RANK XP ARTAR"
+		message_timer = 2.0
+	path_choice_active = false
+	path_choice_options.clear()
+	_spawn_room()
+	queue_redraw()
 
 func _choose_room_reward(choice: int) -> void:
 	if not reward_choice_active:
@@ -552,10 +893,23 @@ func _choose_room_reward(choice: int) -> void:
 			room_message = "KADIM ZIRH: SAVUNMA +2"
 	reward_choice_active = false
 	message_timer = 2.0
+	_open_dungeon_path_choice()
 	queue_redraw()
 
 func _draw_main_menu(size: Vector2) -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("#100f12"))
+	# Ruined throne-hall backdrop, moon portal and two large character silhouettes.
+	var portal_center := Vector2(size.x * 0.5, size.y * 0.70)
+	draw_circle(portal_center, 150.0 + sin(menu_time * 1.7) * 3.0, Color(0.42, 0.12, 0.16, 0.10))
+	draw_arc(portal_center, 142.0, PI, TAU, 56, Color("#87534b"), 5.0)
+	draw_arc(portal_center, 126.0, PI, TAU, 56, Color("#c09a67"), 2.0)
+	for pillar_x in [size.x * 0.08, size.x * 0.92]:
+		draw_rect(Rect2(pillar_x - 16, 40, 32, size.y - 72), Color("#282329"))
+		draw_rect(Rect2(pillar_x - 21, 42, 42, 9), Color("#77604d"))
+		draw_rect(Rect2(pillar_x - 21, size.y - 40, 42, 9), Color("#77604d"))
+	PixelArt.draw_character(self, Vector2(size.x * 0.29, size.y * 0.72), selected_character, false, "KARARLI")
+	PixelArt.draw_boss(self, Vector2(size.x * 0.72, size.y * 0.72), false)
+	PixelArt.draw_boss_crown(self, Vector2(size.x * 0.72, size.y * 0.72), menu_time)
 	for i in range(9):
 		var x := fposmod(float(i) * 137.0 + menu_time * 7.0, size.x)
 		draw_line(Vector2(x, 0), Vector2(x - 90, size.y), Color(0.30, 0.22, 0.20, 0.12), 2.0)
@@ -589,32 +943,69 @@ func _draw() -> void:
 	var size := get_viewport_rect().size
 	if game_state == "menu":
 		_draw_main_menu(size)
+		_hide_boot_fallback()
 		return
 	if game_state == "select":
 		_draw_character_select(size)
 		_hide_boot_fallback()
 		return
-	draw_rect(Rect2(Vector2.ZERO, size), Color("#121214"))
-	for x in range(32, int(size.x), 32):
-		for y in range(48, int(size.y), 32):
-			if (x / 32 + y / 32) % 2 == 0:
-				draw_rect(Rect2(x, y, 31, 31), Color("#1b1b1f"))
-	draw_rect(Rect2(24, 46, size.x - 48, size.y - 70), Color("#625b55"), false, 5.0)
+	PixelArt.draw_dungeon_floor(self, size, String(current_room_data.get("type", "combat")), animation_time)
+	if String(current_room_data.get("rule", "")) == "darkness":
+		var light_radius := lerpf(light_economy.minimum_radius, light_economy.base_radius, light_economy.fuel / 100.0)
+		for x in range(0, int(size.x), 28):
+			for y in range(0, int(size.y), 28):
+				var tile_distance := Vector2(x + 14.0, y + 14.0).distance_to(player_position)
+				var darkness_alpha := clampf((tile_distance - light_radius * 0.62) / maxf(1.0, light_radius * 1.25), 0.0, 0.78)
+				if darkness_alpha > 0.01:
+					draw_rect(Rect2(x, y, 28, 28), Color(0.015, 0.012, 0.02, darkness_alpha))
 	draw_rect(Rect2(size.x * 0.5 - 38, 42, 76, 10), Color("#b28a48") if enemies.is_empty() else Color("#383438"))
 
+	if boss_director.telegraph_left > 0.0:
+		var boss_position := Vector2.ZERO
+		for boss_enemy in enemies:
+			if bool(boss_enemy.get("boss", false)):
+				boss_position = boss_enemy["pos"]
+				break
+		var warning_color := Color("#d96b75") if boss_director.phase == 3 else Color("#e0b45f")
+		if boss_director.phase == 2:
+			draw_rect(Rect2(24, boss_position.y - 58.0, size.x - 48.0, 116.0), Color(warning_color.r, warning_color.g, warning_color.b, 0.16), true)
+			draw_rect(Rect2(boss_position.x - 58.0, 46, 116.0, size.y - 70.0), Color(warning_color.r, warning_color.g, warning_color.b, 0.16), true)
+			draw_rect(Rect2(24, boss_position.y - 58.0, size.x - 48.0, 116.0), warning_color, false, 2.0)
+			draw_rect(Rect2(boss_position.x - 58.0, 46, 116.0, size.y - 70.0), warning_color, false, 2.0)
+		else:
+			draw_arc(boss_position, 150.0 if boss_director.phase == 1 else 205.0, 0.0, TAU, 40, warning_color, 4.0)
+		draw_circle(boss_position, 8.0 + boss_director.telegraph_left * 8.0, warning_color)
 	for enemy in enemies:
 		var p: Vector2 = enemy["pos"]
 		var hit := float(enemy["hit_timer"]) > 0.0
 		if enemy["boss"]:
 			PixelArt.draw_boss(self, p, hit)
+			PixelArt.draw_boss_crown(self, p, animation_time)
 		else:
-			PixelArt.draw_skeleton(self, p, hit)
+			var role := String(enemy.get("role", "bruiser"))
+			PixelArt.draw_enemy(self, p, role, hit, animation_time)
+			var role_color := Color("#d69b63")
+			match role:
+				"flanker":
+					role_color = Color("#d77b83")
+				"ranged":
+					role_color = Color("#b68bd9")
+				"support":
+					role_color = Color("#82c99a")
+				"tank":
+					role_color = Color("#d6bd78")
+			draw_arc(p, 18.0, 0.0, TAU, 16, role_color, 2.0)
+			if float(enemy.get("telegraph_timer", 0.0)) > 0.0:
+				if role == "tank":
+					draw_arc(p, 94.0, 0.0, TAU, 28, role_color, 3.0)
+				elif role == "ranged":
+					draw_line(p, player_position, Color(role_color.r, role_color.g, role_color.b, 0.8), 3.0)
 		var bar_width := 46.0 if enemy["boss"] else 34.0
 		draw_rect(Rect2(p.x - bar_width * 0.5, p.y - 31.0, bar_width, 4), Color("#352629"))
 		draw_rect(Rect2(p.x - bar_width * 0.5, p.y - 31.0, bar_width * float(enemy["hp"]) / float(enemy["max_hp"]), 4), Color("#b94a4a"))
 
 	var bob := sin(animation_time * (13.0 if moving else 3.0)) * (2.0 if moving else 0.8)
-	var draw_position := player_position + Vector2(0, bob)
+	var draw_position := player_position + Vector2(0, bob) + combat_feedback.shake_offset(animation_time)
 	PixelArt.draw_character(self, draw_position, selected_character, invulnerable_timer > 0.0, current_mood)
 	if attack_animation_timer > 0.0:
 		var progress := 1.0 - attack_animation_timer / 0.22
@@ -638,6 +1029,7 @@ func _draw() -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(20, 44), "CAN %d/%d   LV %d   XP %d/%d   ALTIN %d   ODA %d/%d" % [player_hp, progression.max_hp, progression.level, progression.xp, progression.xp_to_next, progression.gold, room_number, ROOM_COUNT], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#eee4dc"))
 	var mood_color := Color("#e88a72") if current_mood == "OFKELI" else (Color("#e9d078") if current_mood == "MUTLU" else (Color("#83b5d0") if current_mood == "HUZUNLU" else Color("#c5c0b4")))
 	draw_string(ThemeDB.fallback_font, Vector2(20, 64), "RUH HALI: %s" % current_mood, HORIZONTAL_ALIGNMENT_LEFT, 240, 14, mood_color)
+	draw_string(ThemeDB.fallback_font, Vector2(20, 82), "ISIK %.0f%%  KALINTI %d  LANET %d" % [light_economy.fuel, owned_relics.size(), owned_curses.size()], HORIZONTAL_ALIGNMENT_LEFT, 300, 12, Color("#d7c38f"))
 	draw_rect(Rect2(size.x - 164, 10, 70, 42), Color("#59402a"))
 	draw_rect(Rect2(size.x - 86, 10, 70, 42), Color("#394b43"))
 	draw_string(ThemeDB.fallback_font, Vector2(size.x - 162, 36), "SILAH 35", HORIZONTAL_ALIGNMENT_CENTER, 68, 12, Color("#f3dfbc"))
@@ -668,6 +1060,27 @@ func _draw() -> void:
 			draw_rect(rect, Color("#b28a48"), false, 2.0)
 			draw_string(ThemeDB.fallback_font, Vector2(rect.position.x, rect.position.y + 29), labels[c], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 14, Color("#f0d9b0"))
 			draw_string(ThemeDB.fallback_font, Vector2(rect.position.x, rect.position.y + 52), descriptions[c], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 12, Color("#d4c8b8"))
+	if path_choice_active:
+		draw_rect(Rect2(0, size.y * 0.50, size.x, size.y * 0.50), Color(0.025, 0.02, 0.03, 0.98))
+		draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.57), "ZINDAN YOLUNU SEC", HORIZONTAL_ALIGNMENT_CENTER, size.x, 21, Color("#e2c68d"))
+		for path_index in range(mini(3, path_choice_options.size())):
+			var path_option: Dictionary = path_choice_options[path_index]
+			var path_card := Rect2(float(path_index) * size.x / 3.0 + 8, size.y * 0.64, size.x / 3.0 - 16, size.y * 0.27)
+			draw_rect(path_card, Color("#342c32"))
+			draw_rect(path_card, Color("#b28a48"), false, 2.0)
+			draw_string(ThemeDB.fallback_font, Vector2(path_card.position.x, path_card.position.y + 30), String(path_option.get("type", "ROOM")).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, path_card.size.x, 14, Color("#f0d9b0"))
+			draw_string(ThemeDB.fallback_font, Vector2(path_card.position.x, path_card.position.y + 55), "TEHLIKE %d" % int(path_option.get("danger", 0)), HORIZONTAL_ALIGNMENT_CENTER, path_card.size.x, 12, Color("#d4c8b8"))
+	if rank_choice_active:
+		draw_rect(Rect2(0, size.y * 0.50, size.x, size.y * 0.50), Color(0.025, 0.02, 0.03, 0.98))
+		var heading := "RANK DALI SEC" if rank_choice_mode == "branch" else "SINIF MUTASYONU SEC"
+		draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.57), heading, HORIZONTAL_ALIGNMENT_CENTER, size.x, 21, Color("#e2c68d"))
+		for option_index in range(mini(3, rank_choice_options.size())):
+			var option: Dictionary = rank_choice_options[option_index]
+			var card := Rect2(float(option_index) * size.x / 3.0 + 8, size.y * 0.64, size.x / 3.0 - 16, size.y * 0.27)
+			draw_rect(card, Color("#342c32"))
+			draw_rect(card, Color("#b28a48"), false, 2.0)
+			draw_string(ThemeDB.fallback_font, Vector2(card.position.x, card.position.y + 28), String(option.get("name", option.get("id", "EVRIM"))), HORIZONTAL_ALIGNMENT_CENTER, card.size.x, 14, Color("#f0d9b0"))
+			draw_multiline_string(ThemeDB.fallback_font, Vector2(card.position.x + 5, card.position.y + 52), String(option.get("tradeoff", option.get("effect", ""))), HORIZONTAL_ALIGNMENT_CENTER, card.size.x - 10, 15, 11, Color("#d4c8b8"))
 	if dialogue_active:
 		draw_rect(Rect2(0, size.y - 156, size.x, 156), Color(0.035, 0.03, 0.035, 0.96))
 		draw_rect(Rect2(18, size.y - 146, size.x - 36, 2), Color("#a63d42"))
@@ -680,6 +1093,8 @@ func _draw() -> void:
 		var end_text := "YENILDIN - YENIDEN BASLAT" if game_over else "ZINDAN TAMAMLANDI!"
 		draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.5), end_text, HORIZONTAL_ALIGNMENT_CENTER, size.x, 30, Color("#f0d9b0"))
 		draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.5 + 34), "YENIDEN BASLAMAK ICIN DOKUN", HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Color("#d4c8b8"))
+		if run_ledger != null:
+			draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.5 + 62), "%d OD A  |  %d DUSMAN  |  %s" % [run_ledger.rooms_cleared, run_ledger.enemies_killed, run_ledger.highest_rank], HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, Color("#d7bd91"))
 
 
 func _hide_boot_fallback() -> void:
@@ -692,3 +1107,29 @@ func _apply_hide_boot_fallback() -> void:
 	var fallback := get_node_or_null("BootFallback")
 	if fallback != null:
 		fallback.hide()
+
+
+func _open_rank_choice() -> void:
+	var profile := RankSystem.character_profile(selected_character)
+	if String(rank_state.get("branch_id", "")).is_empty():
+		rank_choice_mode = "branch"
+		rank_choice_options = profile.get("branches", []).duplicate(true)
+	else:
+		rank_choice_mode = "mutation"
+		rank_choice_options = RankSystem.get_rank_choices(rank_state, current_mood, randi())
+	rank_choice_active = not rank_choice_options.is_empty()
+	queue_redraw()
+
+func _choose_rank_choice(choice: int) -> void:
+	if not rank_choice_active or choice < 0 or choice >= rank_choice_options.size():
+		return
+	var selected: Dictionary = rank_choice_options[choice]
+	if rank_choice_mode == "branch":
+		RankSystem.choose_branch(rank_state, String(selected.get("id", "")))
+	else:
+		RankSystem.choose_mutation(rank_state, String(selected.get("id", "")), rank_choice_options)
+	rank_choice_active = false
+	rank_choice_options.clear()
+	room_message = "RANK EVRIMI: " + String(selected.get("name", selected.get("id", "")))
+	message_timer = 2.5
+	queue_redraw()

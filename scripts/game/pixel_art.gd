@@ -169,3 +169,93 @@ static func draw_character(target: CanvasItem, center: Vector2, index: int, flas
 			target.draw_arc(center + Vector2(0, -5), 5.0, 3.3, 6.1, 12, Color("#6b3038"), 2.0)
 		_:
 			target.draw_line(center + Vector2(-4, -9), center + Vector2(4, -9), Color("#6b3038"), 2.0)
+
+
+# Hand-drawn dungeon environment: deterministic stonework, worn seams, pillars and firelight.
+static func draw_dungeon_floor(target: CanvasItem, size: Vector2, room_type: String, clock: float) -> void:
+	var tile_size := 48
+	target.draw_rect(Rect2(Vector2.ZERO, size), Color("#100f13"))
+	for y in range(0, int(size.y) + tile_size, tile_size):
+		for x in range(0, int(size.x) + tile_size, tile_size):
+			var cell := int(x / tile_size) + int(y / tile_size) * 17
+			var shade := float(abs(cell * 37 + 11) % 7) / 100.0
+			var base := Color(0.105 + shade, 0.098 + shade, 0.105 + shade)
+			var rect := Rect2(x, y, tile_size - 2, tile_size - 2)
+			target.draw_rect(rect, base)
+			target.draw_rect(Rect2(x + 3, y + 3, tile_size - 8, 2), Color(0.30, 0.27, 0.25, 0.20))
+			target.draw_line(Vector2(x + 5, y + 8), Vector2(x + 5, y + tile_size - 7), Color(0.025, 0.022, 0.028, 0.65), 2.0)
+			if cell % 5 == 0:
+				target.draw_line(Vector2(x + 15, y + 23), Vector2(x + 24, y + 28), Color("#393238"), 2.0)
+				target.draw_line(Vector2(x + 24, y + 28), Vector2(x + 29, y + 37), Color("#393238"), 1.0)
+			if cell % 9 == 2:
+				target.draw_rect(Rect2(x + 31, y + 12, 4, 3), Color("#51443e"))
+			if cell % 7 == 3:
+				target.draw_rect(Rect2(x + 12, y + 38, 8, 2), Color(0.025, 0.02, 0.025, 0.8))
+	# Outer masonry and inset border.
+	target.draw_rect(Rect2(12, 30, size.x - 24, size.y - 48), Color("#08080b"), false, 10.0)
+	target.draw_rect(Rect2(20, 38, size.x - 40, size.y - 64), Color("#77634e"), false, 2.0)
+	target.draw_rect(Rect2(26, 44, size.x - 52, size.y - 76), Color(0.02, 0.015, 0.02, 0.28), false, 2.0)
+	# Corner pillars with chipped highlights.
+	for corner in [Vector2(38, 58), Vector2(size.x - 38, 58), Vector2(38, size.y - 58), Vector2(size.x - 38, size.y - 58)]:
+		target.draw_rect(Rect2(corner - Vector2(13, 13), Vector2(26, 26)), Color("#242126"))
+		target.draw_rect(Rect2(corner - Vector2(10, 10), Vector2(20, 20)), Color("#665344"))
+		target.draw_rect(Rect2(corner - Vector2(7, 7), Vector2(14, 14)), Color("#302a2c"))
+		target.draw_rect(Rect2(corner + Vector2(-8, -8), Vector2(3, 3)), Color("#b18b59"))
+	# Room-specific floor dressing.
+	if room_type == "boss":
+		target.draw_rect(Rect2(size.x * 0.5 - 112, size.y * 0.5 - 112, 224, 224), Color("#291a22"), false, 5.0)
+		target.draw_arc(size * 0.5, 112.0, 0.0, TAU, 48, Color("#9a4a49"), 3.0)
+		target.draw_arc(size * 0.5, 82.0, 0.0, TAU, 40, Color("#b18b59"), 2.0)
+		for i in range(8):
+			var angle := TAU * float(i) / 8.0
+			var mark := size * 0.5 + Vector2.RIGHT.rotated(angle) * 96.0
+			target.draw_colored_polygon(PackedVector2Array([mark + Vector2(0,-8), mark + Vector2(7,0), mark + Vector2(0,8), mark + Vector2(-7,0)]), Color("#a34c51"))
+	elif room_type == "treasure":
+		target.draw_rect(Rect2(size.x * 0.5 - 100, size.y * 0.5 - 65, 200, 130), Color("#33271d"), false, 3.0)
+		target.draw_rect(Rect2(size.x * 0.5 - 92, size.y * 0.5 - 57, 184, 114), Color("#80603b"), false, 2.0)
+		for i in range(5):
+			target.draw_circle(Vector2(size.x * 0.5 - 60 + i * 30, size.y * 0.5), 4.0, Color("#d8b76d"))
+	# Wall torches: flickering ember, glow, iron bracket and sparks.
+	for torch_x in [size.x * 0.18, size.x * 0.82]:
+		var torch_y := size.y * 0.20
+		var flicker := sin(clock * 9.0 + torch_x) * 3.0
+		target.draw_circle(Vector2(torch_x, torch_y + 4), 35.0 + flicker, Color(0.86, 0.32, 0.10, 0.055))
+		target.draw_rect(Rect2(torch_x - 3, torch_y + 2, 6, 18), Color("#765035"))
+		target.draw_colored_polygon(PackedVector2Array([Vector2(torch_x, torch_y - 14 - flicker), Vector2(torch_x - 8, torch_y + 4), Vector2(torch_x + 7, torch_y + 4)]), Color("#e77b35"))
+		target.draw_circle(Vector2(torch_x, torch_y - 3 - flicker * 0.4), 4.0, Color("#ffe0a0"))
+		target.draw_circle(Vector2(torch_x - 10, torch_y - 15 - flicker), 2.0, Color(1.0, 0.55, 0.2, 0.65))
+
+static func draw_enemy(target: CanvasItem, center: Vector2, role: String, flash: bool = false, clock: float = 0.0) -> void:
+	draw_skeleton(target, center, flash)
+	var metal := Color("#c5b18b") if not flash else Color("#fff0cf")
+	match role:
+		"bruiser":
+			target.draw_line(center + Vector2(17, 1), center + Vector2(32, -24), Color("#76503a"), 5.0)
+			target.draw_colored_polygon(PackedVector2Array([center + Vector2(25,-29), center + Vector2(40,-32), center + Vector2(35,-15)]), metal)
+		"flanker":
+			target.draw_line(center + Vector2(-17, 1), center + Vector2(-30, -17), Color("#a9b2bb"), 3.0)
+			target.draw_line(center + Vector2(17, 1), center + Vector2(30, -17), Color("#a9b2bb"), 3.0)
+			target.draw_arc(center, 25.0 + sin(clock * 8.0) * 2.0, -2.5, 2.5, 18, Color("#d77b83"), 2.0)
+		"ranged":
+			target.draw_arc(center + Vector2(19, 0), 17.0, -1.5, 1.5, 16, Color("#b68bd9"), 3.0)
+			target.draw_line(center + Vector2(19, -16), center + Vector2(19, 16), Color("#9b7a56"), 2.0)
+			target.draw_circle(center + Vector2(0, -2), 3.0, Color("#c69be8"))
+		"support":
+			target.draw_circle(center + Vector2(0, -22), 7.0, Color("#82c99a", 0.85))
+			target.draw_arc(center, 26.0 + sin(clock * 5.0) * 2.0, 0.0, TAU, 20, Color("#82c99a", 0.65), 2.0)
+		"tank":
+			target.draw_rect(Rect2(center + Vector2(-23, -17), Vector2(12, 30)), Color("#8a7959"))
+			target.draw_rect(Rect2(center + Vector2(11, -17), Vector2(12, 30)), Color("#8a7959"))
+			target.draw_rect(Rect2(center + Vector2(-20, -14), Vector2(6, 23)), Color("#c4ad78"))
+		_:
+			pass
+
+static func draw_boss_crown(target: CanvasItem, center: Vector2, clock: float) -> void:
+	var pulse := sin(clock * 3.0) * 2.0
+	target.draw_colored_polygon(PackedVector2Array([
+		center + Vector2(-29, -24), center + Vector2(-23, -45 - pulse),
+		center + Vector2(-9, -31), center + Vector2(0, -52 - pulse),
+		center + Vector2(10, -31), center + Vector2(25, -44 - pulse),
+		center + Vector2(29, -24)
+	]), Color("#c49a50"))
+	target.draw_line(center + Vector2(-28, -24), center + Vector2(28, -24), Color("#f0d28b"), 3.0)

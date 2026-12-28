@@ -1,0 +1,271 @@
+extends SceneTree
+
+const RankCatalog = preload("res://scripts/data/rank_catalog.gd")
+const RankSystem = preload("res://scripts/systems/rank_system.gd")
+const DungeonGraph = preload("res://scripts/systems/dungeon_graph.gd")
+const RunLedger = preload("res://scripts/systems/run_ledger.gd")
+const MoodEngine = preload("res://scripts/systems/mood_engine.gd")
+const BossDirector = preload("res://scripts/systems/boss_director.gd")
+const RelicEngine = preload("res://scripts/systems/relic_engine.gd")
+const LightEconomy = preload("res://scripts/systems/light_economy.gd")
+const EnemyBrain = preload("res://scripts/systems/enemy_brain.gd")
+const SaveService = preload("res://scripts/systems/save_service.gd")
+const CombatFeedback = preload("res://scripts/systems/combat_feedback.gd")
+const ObjectPool = preload("res://scripts/systems/object_pool.gd")
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	var failures: Array[String] = []
+	_test_character_matrix(failures)
+	_test_dungeon_seeds(failures)
+	_test_dungeon_routes(failures)
+	_test_run_ledger(failures)
+	_test_runtime_systems(failures)
+	_test_object_pool(failures)
+	_test_project_inventory(failures)
+	if failures.is_empty():
+		print("DUNGEON_TESTS: PASS characters=5 ranks=9 class_trials=5 dungeon_seeds=300 route_paths=4 runtime_systems=7 enemy_roles=5 inventory=checked")
+		quit(0)
+	else:
+		for failure in failures:
+			push_error(failure)
+		quit(1)
+
+func _test_character_matrix(failures: Array[String]) -> void:
+	var all_mutation_ids: Dictionary = {}
+	for character_id in range(5):
+		var profile: Dictionary = RankCatalog.CHARACTERS.get(character_id, {})
+		if profile.is_empty():
+			failures.append("Missing character profile: %d" % character_id)
+			continue
+		if profile.get("branches", []).size() < 3 or profile.get("mutations", []).size() < 3:
+			failures.append("Insufficient branch/mutation pool: %s" % profile.get("id", "unknown"))
+		for mutation in profile.get("mutations", []):
+			var mutation_id := String(mutation.get("id", ""))
+			if all_mutation_ids.has(mutation_id):
+				failures.append("Mutation pool collision: " + mutation_id)
+			all_mutation_ids[mutation_id] = true
+		var state := RankSystem.create_state(character_id)
+		var trial: Dictionary = profile.get("trial", {})
+		var trial_stats: Dictionary = {}
+		trial_stats[String(trial.get("stat", ""))] = int(trial.get("required", 1))
+		if not RankSystem.evaluate_trial(state, trial_stats):
+			failures.append("Class rank trial failed: %s" % profile.get("id", "unknown"))
+		var rank_result := RankSystem.grant_xp(state, 1000000)
+		if RankSystem.rank_name(state) != "APEX" or int(rank_result["rank_ups"]) != 8:
+			failures.append("Rank progression did not reach APEX: %s" % profile.get("id", "unknown"))
+		var choices := RankSystem.get_rank_choices(state, "KARARLI", character_id * 7919 + 31)
+		if choices.size() != 3:
+			failures.append("Rank draft did not return three choices: %s" % profile.get("id", "unknown"))
+		var ids: Array[String] = []
+		for choice in choices:
+			ids.append(String(choice.get("id", "")))
+		var unique_ids: Dictionary = {}
+		for mutation_id in ids:
+			unique_ids[mutation_id] = true
+		if unique_ids.size() != ids.size():
+			failures.append("Duplicate mutation choice: %s" % profile.get("id", "unknown"))
+		var branch_id := String(profile["branches"][0]["id"])
+		if not RankSystem.choose_branch(state, branch_id):
+			failures.append("Character branch selection failed: %s" % profile.get("id", "unknown"))
+		if not RankSystem.choose_mutation(state, String(choices[0]["id"]), choices):
+			failures.append("Mutation selection failed: %s" % profile.get("id", "unknown"))
+		var next_choices := RankSystem.get_rank_choices(state, "KARARLI", character_id * 7919 + 97)
+		for next_choice in next_choices:
+			if String(next_choice.get("id", "")) == String(choices[0].get("id", "")):
+				failures.append("Owned mutation was offered again: %s" % profile.get("id", "unknown"))
+		var modifiers := RankSystem.combat_modifiers(character_id, "OFKELI", 7)
+		if float(modifiers.get("attack_speed", 0.0)) <= 0.0 or float(modifiers.get("dodge_cancel_window", 0.0)) <= 0.0:
+			failures.append("Invalid combat modifiers: %s" % profile.get("id", "unknown"))
+
+func _test_dungeon_seeds(failures: Array[String]) -> void:
+	for seed_value in range(300):
+		var graph := DungeonGraph.generate(seed_value * 104729 + 17, (seed_value % 8) + 1)
+		var report := DungeonGraph.validate(graph)
+		var duplicate := DungeonGraph.generate(seed_value * 104729 + 17, (seed_value % 8) + 1)
+		if JSON.stringify(graph) != JSON.stringify(duplicate):
+			failures.append("Dungeon seed is not deterministic: %d" % seed_value)
+			return
+		if not bool(report.get("valid", false)):
+			failures.append("Dungeon seed failed %d: %s" % [seed_value, str(report.get("errors", []))])
+			return
+	var sample := DungeonGraph.generate(77)
+	var locked_edge: Dictionary = {}
+	for edge in sample.get("edges", []):
+		if bool(edge.get("locked", false)):
+			locked_edge = edge
+			break
+	if locked_edge.is_empty() or DungeonGraph.can_traverse(locked_edge, []) or not DungeonGraph.can_traverse(locked_edge, ["ritual_key"]):
+		failures.append("Dungeon key/lock traversal failed")
+	if not DungeonGraph.BIOME_PROFILES.has(String(sample.get("biome", ""))):
+		failures.append("Dungeon biome profile missing")
+
+func _test_dungeon_routes(failures: Array[String]) -> void:
+	for seed_value in range(80):
+		var graph := DungeonGraph.generate(seed_value * 65537 + 29, 1)
+		for route_kind in range(4):
+			var current := "main_1"
+			var visited := {"main_1": true}
+			var keys: Array[String] = []
+			var reached_boss := false
+			for step in range(10):
+				if current == "boss":
+					reached_boss = true
+					break
+				var options := DungeonGraph.available_next_rooms(graph, current, visited, keys)
+				if options.is_empty():
+					break
+				var selected: Dictionary = options[0]
+				if current == "junction":
+					var desired: String = ["main_2", "trap_hall", "side_treasure", "side_treasure"][route_kind]
+					for candidate in options:
+						if String(candidate.get("id", "")) == desired:
+							selected = candidate
+							break
+				elif current == "side_treasure":
+					var desired_side: String = "boss_prep" if route_kind == 3 else "ritual"
+					for candidate in options:
+						if String(candidate.get("id", "")) == desired_side:
+							selected = candidate
+							break
+				current = String(selected.get("id", ""))
+				visited[current] = true
+				if String(selected.get("key_drop", "")) == "ritual_key":
+					keys.append("ritual_key")
+			if not reached_boss:
+				failures.append("Dungeon branch route failed: seed=%d route=%d" % [seed_value, route_kind])
+				return
+
+func _test_run_ledger(failures: Array[String]) -> void:
+	var ledger = RunLedger.new()
+	ledger.record_hit(17)
+	ledger.record_hit(23)
+	ledger.record_damage_taken(5)
+	ledger.record_room()
+	ledger.record_kill()
+	ledger.finish(true, "SS")
+	var restored = RunLedger.new()
+	restored.load_from_dictionary(ledger.to_dictionary())
+	if restored.best_combo != 2 or restored.damage_dealt != 40 or restored.rooms_cleared != 1 or restored.highest_rank != "SS":
+		failures.append("Run ledger round-trip failed")
+
+func _test_runtime_systems(failures: Array[String]) -> void:
+	var furious := MoodEngine.combat_profile(0, "FURIOUS", 7)
+	var focused := MoodEngine.combat_profile(1, "FOCUSED", 2)
+	if float(furious.get("aggro_radius", 0.0)) <= 1.0 or float(focused.get("attack_cancel", 0.0)) <= 0.12:
+		failures.append("Mood combat profile failed")
+
+	var boss := BossDirector.new()
+	boss.setup(1000)
+	var phase_two := boss.apply_damage(400, 35.0)
+	var phase_three := boss.apply_damage(350, 70.0)
+	if int(phase_two.get("phase", 0)) != 2 or int(phase_three.get("phase", 0)) != 3:
+		failures.append("Boss phase transition failed")
+	if not bool(phase_three.get("stagger_ready", false)) or not boss.consume_stagger():
+		failures.append("Boss stagger window failed")
+
+	var relic_events := RelicEngine.resolve("on_dodge", ["echo_step"], ["black_bargain"])
+	if relic_events.size() != 1 or String(relic_events[0].get("effect", "")) != "shockwave":
+		failures.append("Relic trigger resolution failed")
+	var curse_events := RelicEngine.resolve("on_room_clear", [], ["black_bargain"])
+	if curse_events.size() != 1 or String(curse_events[0].get("effect", "")) != "rank_xp":
+		failures.append("Curse trigger resolution failed")
+
+	var light := LightEconomy.new()
+	light.fuel = 1.0
+	var light_state := light.tick(5.0, true)
+	if float(light_state.get("fuel", 100.0)) >= 1.0 or float(light_state.get("radius", 0.0)) < light.minimum_radius:
+		failures.append("Light economy failed")
+	light.add_fuel(1.0)
+	if not light.spend_for_burst(0.2):
+		failures.append("Light burst spend failed")
+
+	if EnemyBrain.choose_state("support", 80.0, 0.8, 0.0, true) != EnemyBrain.State.SUPPORT:
+		failures.append("Enemy support AI state failed")
+	if EnemyBrain.choose_state("ranged", 120.0, 1.0, 0.0) != EnemyBrain.State.AIM:
+		failures.append("Enemy ranged AI state failed")
+	if EnemyBrain.choose_state("flanker", 120.0, 1.0, 0.0) != EnemyBrain.State.FLANK:
+		failures.append("Enemy flanker AI state failed")
+	if EnemyBrain.choose_state("tank", 60.0, 1.0, 0.0) != EnemyBrain.State.TELEGRAPH:
+		failures.append("Enemy tank telegraph state failed")
+	if EnemyBrain.choose_state("bruiser", 30.0, 0.1, 0.0) != EnemyBrain.State.RETREAT:
+		failures.append("Enemy low-health retreat state failed")
+	if EnemyBrain.choose_state("ranged", 120.0, 1.0, 0.5) != EnemyBrain.State.APPROACH:
+		failures.append("Enemy cooldown recovery state failed")
+
+	var feedback := CombatFeedback.new()
+	feedback.buffer_action("attack", 0.2)
+	feedback.tick(0.05)
+	if feedback.consume_buffered_action() != "attack":
+		failures.append("Buffered attack input failed")
+	feedback.add_hit_feedback(1.0)
+	feedback.tick(0.02)
+	if feedback.shake_strength <= 0.0:
+		failures.append("Combat feedback shake failed")
+
+	var save_path := "user://test_profile_architecture.json"
+	var payload := {"mastery":{"highest_rank":"ULTRA","best_combo":17}}
+	if not SaveService.save_profile(payload, save_path):
+		failures.append("Versioned profile save failed")
+	var newer_payload := {"mastery":{"highest_rank":"APEX","best_combo":22}}
+	if not SaveService.save_profile(newer_payload, save_path):
+		failures.append("Profile backup creation failed")
+	var damaged := FileAccess.open(save_path, FileAccess.WRITE)
+	if damaged != null:
+		damaged.store_string("{broken json")
+	var restored := SaveService.load_profile(save_path)
+	if int(restored.get("profile", {}).get("mastery", {}).get("best_combo", 0)) != 17:
+		failures.append("Versioned profile backup recovery failed")
+	if FileAccess.file_exists(save_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
+	if FileAccess.file_exists(save_path + ".bak"):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path + ".bak"))
+
+func _test_object_pool(failures: Array[String]) -> void:
+	var pool = ObjectPool.new()
+	root.add_child(pool)
+	pool.configure_data_capacity(2)
+	var first: Dictionary = pool.acquire_data({"text": "HIT", "life": 0.2})
+	pool.release_data(first)
+	if not first.is_empty():
+		failures.append("Released pooled effect was not cleared")
+	var reused: Dictionary = pool.acquire_data({"text": "CRIT", "life": 0.4})
+	if String(reused.get("text", "")) != "CRIT" or String(first.get("text", "")) != "CRIT":
+		failures.append("Pooled effect dictionary was not reused/reset")
+	pool.release_data(reused)
+	pool.queue_free()
+
+func _test_project_inventory(failures: Array[String]) -> void:
+	var script_paths: Array[String] = []
+	var scene_paths: Array[String] = []
+	_collect_resources("res://", script_paths, scene_paths)
+	if script_paths.is_empty() or scene_paths.is_empty():
+		failures.append("Project script/scene inventory unexpectedly empty")
+		return
+	for path in script_paths:
+		if ResourceLoader.load(path) == null:
+			failures.append("Script failed to load: " + path)
+	for path in scene_paths:
+		if ResourceLoader.load(path) == null:
+			failures.append("Scene failed to load: " + path)
+
+func _collect_resources(folder: String, scripts: Array[String], scenes: Array[String]) -> void:
+	var directory := DirAccess.open(folder)
+	if directory == null:
+		return
+	directory.list_dir_begin()
+	var entry := directory.get_next()
+	while not entry.is_empty():
+		if entry != "." and entry != "..":
+			var full_path := folder.path_join(entry)
+			if directory.current_is_dir():
+				if not entry.begins_with("."):
+					_collect_resources(full_path, scripts, scenes)
+			elif entry.ends_with(".gd"):
+				scripts.append(full_path)
+			elif entry.ends_with(".tscn"):
+				scenes.append(full_path)
+		entry = directory.get_next()
+	directory.list_dir_end()
