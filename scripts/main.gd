@@ -211,6 +211,8 @@ func _input(event: InputEvent) -> void:
 					_try_attack()
 				elif event.position.y > screen_size.y - 230.0:
 					_try_dodge()
+				elif event.position.y > screen_size.y - 330.0:
+					_use_special()
 		else:
 			if event.index == joystick_touch_id:
 				joystick_touch_id = -1
@@ -232,6 +234,7 @@ func _process(delta: float) -> void:
 		queue_redraw()
 		return
 	attack_cooldown = maxf(0.0, attack_cooldown - delta)
+	special_cooldown = maxf(0.0, special_cooldown - delta)
 	attack_flash = maxf(0.0, attack_flash - delta)
 	attack_animation_timer = maxf(0.0, attack_animation_timer - delta)
 	for i in range(hit_effects.size() - 1, -1, -1):
@@ -314,10 +317,25 @@ func _update_enemies(delta: float) -> void:
 		enemy["pos"] = enemy_pos
 		enemies[i] = enemy
 
+func _damage_enemy(index: int, amount: int, force: float) -> void:
+	var enemy: Dictionary = enemies[index]
+	var offset: Vector2 = enemy["pos"] - player_position
+	enemy["hp"] = int(enemy["hp"]) - amount
+	enemy["hit_timer"] = 0.24
+	enemy["knockback"] = offset.normalized() * force
+	_spawn_hit_effect(enemy["pos"], str(amount), Color("#ffe09a"))
+	_play_sfx("hit")
+	if int(enemy["hp"]) <= 0:
+		_grant_enemy_rewards(enemy)
+		enemies.remove_at(index)
+	else:
+		enemies[index] = enemy
+
 func _try_attack() -> void:
-	if attack_cooldown > 0.0 or game_over or victory:
+	if attack_cooldown > 0.0 or game_over or victory or reward_choice_active:
 		return
-	attack_cooldown = ATTACK_COOLDOWN
+	var data: Dictionary = character_data[selected_character]
+	attack_cooldown = ATTACK_COOLDOWN * (0.72 if selected_character == 1 else 1.0)
 	attack_flash = 0.22
 	attack_animation_timer = 0.22
 	_play_sfx("swing")
@@ -325,23 +343,62 @@ func _try_attack() -> void:
 		var enemy: Dictionary = enemies[i]
 		var offset: Vector2 = enemy["pos"] - player_position
 		var distance := offset.length()
-		# Melee hits only enemies inside the forward-facing attack cone.
-		var in_front := distance > 0.01 and player_direction.dot(offset / distance) >= 0.65
-		if distance <= ATTACK_RANGE and in_front:
-			enemy["hp"] = int(enemy["hp"]) - progression.attack_damage
-			enemy["hit_timer"] = 0.18
-			enemy["knockback"] = (offset / maxf(distance, 0.01)) * (210.0 if enemy["boss"] else 285.0)
-			_spawn_hit_effect(enemy["pos"], str(progression.attack_damage), Color("#ffe09a"))
-			_play_sfx("hit")
-			if int(enemy["hp"]) <= 0:
-				_grant_enemy_rewards(enemy)
-				enemies.remove_at(i)
-			else:
-				enemies[i] = enemy
+		var in_front := distance > 0.01 and player_direction.dot(offset / distance) >= 0.35
+		var reach := 82.0
+		var damage := progression.attack_damage
+		match selected_character:
+			1:
+				reach = 88.0
+				damage = int(damage * 0.82)
+			2:
+				reach = 245.0
+				damage = int(damage * 0.95)
+			3:
+				reach = 92.0
+				damage = int(damage * 1.55)
+			4:
+				reach = 280.0
+				damage = int(damage * 0.78)
+		if distance <= reach and in_front:
+			_damage_enemy(i, damage, 180.0 if selected_character == 3 else 110.0)
+	if selected_character == 2:
+		_play_sfx("magic")
 	if enemies.is_empty():
-		room_message = "ODA TEMIZLENDI - KUZEY KAPISINA GIT"
-		message_timer = 5.0
+		room_message = "ODA TEMIZLENDI"
+		message_timer = 2.5
 
+func _use_special() -> void:
+	if special_cooldown > 0.0 or game_over or victory or reward_choice_active:
+		return
+	special_cooldown = 8.0
+	_play_sfx("magic")
+	match selected_character:
+		0:
+			defense += 2
+			player_hp = mini(progression.max_hp, player_hp + 18)
+			room_message = "KALKAN YEMINI: SAVUNMA +2"
+		1:
+			for i in range(enemies.size() - 1, -1, -1):
+				if enemies[i]["pos"].distance_to(player_position) < 155.0:
+					_damage_enemy(i, int(progression.attack_damage * 1.8), 340.0)
+			room_message = "GOLGE PATLAMASI"
+		2:
+			for i in range(enemies.size() - 1, -1, -1):
+				if enemies[i]["pos"].distance_to(player_position) < 230.0:
+					_damage_enemy(i, int(progression.attack_damage * 2.1), 230.0)
+			room_message = "RUH ALEVI"
+		3:
+			for i in range(enemies.size() - 1, -1, -1):
+				if enemies[i]["pos"].distance_to(player_position) < 175.0:
+					_damage_enemy(i, int(progression.attack_damage * 2.4), 420.0)
+			room_message = "YER SARSINTISI"
+		4:
+			var remaining := mini(3, enemies.size())
+			for i in range(remaining - 1, -1, -1):
+				_damage_enemy(i, int(progression.attack_damage * 1.55), 180.0)
+			room_message = "UC OK SALVOSU"
+	message_timer = 2.0
+	_spawn_hit_effect(player_position, "OZEL YETENEK", Color("#8ce7f2"))
 
 func _spawn_hit_effect(pos: Vector2, label_text: String, tint: Color) -> void:
 	hit_effects.append({"pos": pos, "velocity": Vector2(0, -34), "life": 0.62, "max_life": 0.62, "text": label_text, "color": tint})
@@ -480,6 +537,9 @@ func _draw() -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(size.x - 111, button_y + 6), "SALDIR", HORIZONTAL_ALIGNMENT_CENTER, 50, 14, Color.WHITE)
 	draw_circle(Vector2(size.x - 86, button_y - 102), 34.0, Color(0.3, 0.32, 0.38, 0.78))
 	draw_string(ThemeDB.fallback_font, Vector2(size.x - 111, button_y - 97), "KAC", HORIZONTAL_ALIGNMENT_CENTER, 50, 14, Color.WHITE)
+	draw_circle(Vector2(size.x - 86, button_y - 190), 31.0, Color(0.22, 0.43, 0.58, 0.88))
+	draw_string(ThemeDB.fallback_font, Vector2(size.x - 120, button_y - 185), "YETENEK", HORIZONTAL_ALIGNMENT_CENTER, 68, 12, Color.WHITE)
+	draw_string(ThemeDB.fallback_font, Vector2(size.x - 180, button_y - 232), "OZEL %.1f sn" % special_cooldown, HORIZONTAL_ALIGNMENT_CENTER, 150, 12, Color("#b5dce9"))
 	if joystick_touch_id != -1:
 		draw_circle(joystick_origin, JOYSTICK_RADIUS, Color(0.7, 0.7, 0.7, 0.18))
 		draw_circle(joystick_origin + joystick_vector * JOYSTICK_RADIUS, 19.0, Color(0.85, 0.85, 0.85, 0.65))
