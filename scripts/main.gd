@@ -19,6 +19,7 @@ const BossDirector = preload("res://scripts/systems/boss_director.gd")
 const EnemyBrain = preload("res://scripts/systems/enemy_brain.gd")
 const SaveService = preload("res://scripts/systems/save_service.gd")
 const RunLedger = preload("res://scripts/systems/run_ledger.gd")
+const ObjectPool = preload("res://scripts/systems/object_pool.gd")
 
 const SFX_SAMPLE_RATE := 22050
 const DIALOGUE := [
@@ -52,6 +53,7 @@ var boss_director = BossDirector.new()
 var boss_stagger_timer := 0.0
 var enemy_spawn_index := 0
 var run_ledger = null
+var effect_pool = null
 var next_attack_bonus := 0
 var joystick_touch_id := -1
 var joystick_origin := Vector2.ZERO
@@ -105,6 +107,10 @@ func _ready() -> void:
 	if boot_overlay != null:
 		boot_overlay.hide()
 	print("DUNGEON_BOOT: fallback overlay hidden from _ready")
+	effect_pool = ObjectPool.new()
+	effect_pool.name = "CombatEffectPool"
+	add_child(effect_pool)
+	effect_pool.configure_data_capacity(256)
 	queue_redraw()
 	_initialize_audio_after_first_frame()
 
@@ -375,6 +381,7 @@ func _process(delta: float) -> void:
 		hit_effects[i]["pos"] = hit_effects[i]["pos"] + hit_effects[i]["velocity"] * delta
 		hit_effects[i]["velocity"] = hit_effects[i]["velocity"] * 0.88
 		if float(hit_effects[i]["life"]) <= 0.0:
+			effect_pool.release_data(hit_effects[i])
 			hit_effects.remove_at(i)
 	dodge_timer = maxf(0.0, dodge_timer - delta)
 	invulnerable_timer = maxf(0.0, invulnerable_timer - delta)
@@ -702,11 +709,16 @@ func _use_special() -> void:
 	_spawn_hit_effect(player_position, "OZEL YETENEK", Color("#8ce7f2"))
 
 func _spawn_hit_effect(pos: Vector2, label_text: String, tint: Color) -> void:
-	hit_effects.append({"pos": pos, "velocity": Vector2(0, -34), "life": 0.62, "max_life": 0.62, "text": label_text, "color": tint})
+	_emit_pooled_hit_effect({"pos": pos, "velocity": Vector2(0, -34), "life": 0.62, "max_life": 0.62, "text": label_text, "color": tint})
 	for i in range(7):
 		var angle := randf_range(0.0, TAU)
 		var speed := randf_range(45.0, 145.0)
-		hit_effects.append({"pos": pos, "velocity": Vector2.RIGHT.rotated(angle) * speed, "life": randf_range(0.18, 0.34), "max_life": 0.34, "text": "", "color": tint})
+		_emit_pooled_hit_effect({"pos": pos, "velocity": Vector2.RIGHT.rotated(angle) * speed, "life": randf_range(0.18, 0.34), "max_life": 0.34, "text": "", "color": tint})
+
+func _emit_pooled_hit_effect(values: Dictionary) -> void:
+	var effect: Dictionary = effect_pool.acquire_data(values)
+	if not effect.is_empty():
+		hit_effects.append(effect)
 
 func _grant_enemy_rewards(enemy: Dictionary) -> void:
 	total_kills += 1
