@@ -52,8 +52,8 @@ var menu_time := 0.0
 var audio_enabled := true
 var character_data := [
  {"name":"KARA - MUHAFIZ","role":"DENGELI SAVASCI","story":"Eski bir kraliyet muhafizi. Kalkanini kaybetti ama yeminini degil.","hp":120,"damage":25,"speed":175.0,"color":Color("#a63d42")},
- {"name":"SERA - GOLGE","role":"HIZLI SUikASTCI","story":"Sarayin karanlik koridorlarinda yetismis sessiz bir avci.","hp":85,"damage":34,"speed":220.0,"color":Color("#7960a6")},
- {"name":"ORIN - RUH BUYUCUSU","role":"RUH BUYUSU","story":"Unutulmus yazmalari okuyabilen gezgin bir bilgin.","hp":90,"damage":30,"speed":185.0,"color":Color("#4b8f9c")},
+ {"name":"SERA - GOLGE","role":"HIZLI SUIKASTCI","story":"Sarayin karanlik koridorlarinda yetismis sessiz bir avci.","hp":85,"damage":34,"speed":220.0,"color":Color("#7960a6")},
+ {"name":"ORIN - RUH BUYUCUSU","role":"BUYU USTASI","story":"Unutulmus yazmalari okuyabilen gezgin bir bilgin.","hp":90,"damage":30,"speed":185.0,"color":Color("#4b8f9c")},
  {"name":"BOR - YIKAN","role":"AGIR SAVASCI","story":"Kuzey madenlerinden gelen, agir silah tasiyan bir savasci.","hp":145,"damage":29,"speed":155.0,"color":Color("#a87843")},
  {"name":"LYRA - IZCI","role":"CEVIK AVCI","story":"Kayip yollarin izini suren, her tuzagi onceden fark eden izci.","hp":100,"damage":27,"speed":200.0,"color":Color("#6d9462")}
 ]
@@ -250,7 +250,8 @@ func _process(delta: float) -> void:
 	moving = movement.length() > 0.05
 	if moving:
 		player_direction = movement.normalized()
-		var speed := PLAYER_SPEED * (2.25 if dodge_timer > 0.0 else 1.0)
+		var base_speed := float(character_data[selected_character]["speed"])
+		var speed := base_speed * (2.25 if dodge_timer > 0.0 else 1.0)
 		player_position += player_direction * speed * delta
 
 	var bounds := get_viewport_rect().size
