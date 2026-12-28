@@ -117,13 +117,13 @@ func _test_dungeon_routes(failures: Array[String]) -> void:
 					break
 				var selected: Dictionary = options[0]
 				if current == "junction":
-					var desired := ["main_2", "trap_hall", "side_treasure", "side_treasure"][route_kind]
+					var desired: String = ["main_2", "trap_hall", "side_treasure", "side_treasure"][route_kind]
 					for candidate in options:
 						if String(candidate.get("id", "")) == desired:
 							selected = candidate
 							break
 				elif current == "side_treasure":
-					var desired_side := "boss_prep" if route_kind == 3 else "ritual"
+					var desired_side: String = "boss_prep" if route_kind == 3 else "ritual"
 					for candidate in options:
 						if String(candidate.get("id", "")) == desired_side:
 							selected = candidate
