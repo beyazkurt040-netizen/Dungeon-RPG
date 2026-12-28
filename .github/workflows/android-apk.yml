@@ -1,5 +1,8 @@
 name: Android APK build and Release
 
+permissions:
+  contents: write
+
 on:
   push:
     branches: [main]
@@ -71,5 +74,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           name: Dungeon RPG ${{ github.ref_name }}
-          generate_release_notes: true
+          generate_release_notes: false
           files: build/DungeonRPG.apk
