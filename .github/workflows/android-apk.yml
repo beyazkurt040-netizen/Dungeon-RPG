@@ -57,7 +57,7 @@ jobs:
       - name: Import project
         run: Godot_v4.4.1-stable_linux.x86_64 --headless --editor --path . --quit
       - name: Export Android APK
-        run: Godot_v4.4.1-stable_linux.x86_64 --headless --path . --export-debug "Android" build/DungeonRPG.apk
+        run: Godot_v4.4.1-stable_linux.x86_64 --headless --verbose --path . --export-debug "Android" build/DungeonRPG.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
