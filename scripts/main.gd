@@ -447,7 +447,7 @@ func _update_enemies(delta: float) -> void:
 			var damage := maxi(1, int(round(float(raw_damage - defense) * (1.0 - mood_guard))))
 			player_hp = maxi(0, player_hp - damage)
 			if player_hp <= int(progression.max_hp * 0.30):
-				next_attack_bonus += _fire_relic_event("on_low_hp")
+				next_attack_bonus = mini(40, next_attack_bonus + _fire_relic_event("on_low_hp"))
 			_set_mood("HUZUNLU" if player_hp <= int(progression.max_hp * 0.30) else "OFKELI", 5.0)
 			_spawn_hit_effect(player_position, "-%d" % damage, Color("#ff6b70"))
 			_play_sfx("hurt")
@@ -663,6 +663,9 @@ func _fire_relic_event(trigger: String) -> int:
 			"heal":
 				player_hp = mini(progression.max_hp, player_hp + power)
 			"rank_xp":
+				if String(event.get("kind", "")) == "curse" and String(event.get("cost", "")) == "max_hp":
+					progression.max_hp = maxi(40, progression.max_hp - int(event.get("cost_value", 0)))
+					player_hp = mini(player_hp, progression.max_hp)
 				var rank_result := RankSystem.grant_xp(rank_state, power)
 				if int(rank_result.get("rank_ups", 0)) > 0:
 					_open_rank_choice()
