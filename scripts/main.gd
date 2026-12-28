@@ -877,10 +877,9 @@ func _open_dungeon_path_choice() -> void:
 	queue_redraw()
 
 func _choose_dungeon_path(choice: int) -> void:
-	if not path_choice_active or path_choice_options.is_empty():
+	if not path_choice_active or choice < 0 or choice >= path_choice_options.size():
 		return
-	var selected_index := clampi(choice, 0, path_choice_options.size() - 1)
-	var selected_room: Dictionary = path_choice_options[selected_index]
+	var selected_room: Dictionary = path_choice_options[choice]
 	current_room_id = String(selected_room.get("id", ""))
 	visited_rooms[current_room_id] = true
 	room_number = visited_rooms.size()
