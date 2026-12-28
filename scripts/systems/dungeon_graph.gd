@@ -2,7 +2,12 @@ extends RefCounted
 class_name DungeonGraph
 
 const ROOM_TYPES: Array[String] = ["combat", "treasure", "cursed_ritual", "corridor", "trap_hall", "elite", "boss_prep", "boss"]
-const BIOMES: Array[String] = ["crypt", "fungal_depths", "frozen_vault", "ash_catacombs"]
+const BIOMES: Array[String] = ["ash_catacombs", "rotten_arches", "abyss_temple"]
+const BIOME_PROFILES := {
+	"ash_catacombs": {"light":0.34, "fog":0.62, "particles":"ash", "ground":"cracked_slate", "trap_density":0.22, "enemy_pool":["ash_guard","cinder_wisp","bone_hound"]},
+	"rotten_arches": {"light":0.28, "fog":0.78, "particles":"spores", "ground":"rotted_stone", "trap_density":0.31, "enemy_pool":["fungal_brute","spore_shooter","root_priest"]},
+	"abyss_temple": {"light":0.18, "fog":0.54, "particles":"void_dust", "ground":"obsidian", "trap_density":0.38, "enemy_pool":["void_knight","rift_archer","echo_acolyte"]}
+}
 
 static func generate(seed_value: int, floor_index: int = 1) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
@@ -19,6 +24,7 @@ static func generate(seed_value: int, floor_index: int = 1) -> Dictionary:
 		_room("boss_prep", "boss_prep", 5, 0, 4, biome, "rest_and_resupply"),
 		_room("boss", "boss", 6, 0, 5, biome, "phase_arena")
 	]
+	nodes[3]["key_drop"] = "ritual_key"
 	var edges: Array[Dictionary] = [
 		_edge("entrance", "main_1"),
 		_edge("main_1", "junction"),
@@ -32,18 +38,21 @@ static func generate(seed_value: int, floor_index: int = 1) -> Dictionary:
 		_edge("trap_hall", "main_2")
 	]
 	if rng.randf() < 0.45:
-		edges.append({"from":"side_treasure", "to":"boss_prep", "locked":true, "kind":"shortcut"})
+		edges.append({"from":"side_treasure", "to":"boss_prep", "locked":true, "kind":"shortcut", "key_id":"ritual_key"})
 	var rules := {
 		"darkness": {"sight_radius": 0.72, "torch_drain": 1.25},
 		"timed_seal": {"duration": 18.0 + rng.randf_range(0.0, 8.0), "failure_wave": true},
 		"ambush": {"trigger_radius": 170.0, "wave_count": 2},
 		"enemy_synergy": {"roles": ["tank", "ranged", "support"]},
-		"phase_arena": {"boss_phases": 3, "telegraph_seconds": 1.1}
+		"phase_arena": {"boss_phases": 3, "telegraph_seconds": 1.1},
+		"hazard_pool": ["poison_floor", "frost_floor", "ember_vents"],
+		"ambush_roles": ["tank", "ranged", "support"]
 	}
 	return {
 		"seed": seed_value,
 		"floor": maxi(1, floor_index),
 		"biome": biome,
+		"biome_profile": BIOME_PROFILES.get(biome, {}).duplicate(true),
 		"nodes": nodes,
 		"edges": edges,
 		"rules": rules,
@@ -101,3 +110,9 @@ static func validate(graph: Dictionary) -> Dictionary:
 		if not visited.has(id):
 			errors.append("unreachable room: " + id)
 	return {"valid": errors.is_empty(), "errors": errors, "reachable_count": visited.size(), "room_count": ids.size()}
+
+
+static func can_traverse(edge: Dictionary, keys: Array[String]) -> bool:
+	if not bool(edge.get("locked", false)):
+		return true
+	return String(edge.get("key_id", "")) in keys
