@@ -52,6 +52,7 @@ var defense := 0
 var total_kills := 0
 var menu_time := 0.0
 var audio_enabled := true
+var fallback_hide_queued := false
 var current_mood := "KARARLI"
 var mood_timer := 0.0
 var character_data := [
@@ -580,9 +581,16 @@ func _draw_character_select(size: Vector2) -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.87 + 31), "BU KAHRAMANLA BASLA", HORIZONTAL_ALIGNMENT_CENTER, size.x, 17, Color("#fff0d7"))
 
 func _hide_boot_fallback() -> void:
+	# Defer scene-tree visibility changes until the current draw notification ends.
+	var fallback := get_node_or_null("BootFallback")
+	if fallback != null and fallback.visible and not fallback_hide_queued:
+		fallback_hide_queued = true
+		call_deferred("_apply_hide_boot_fallback")
+
+func _apply_hide_boot_fallback() -> void:
 	var fallback := get_node_or_null("BootFallback")
 	if fallback != null and fallback.visible:
-		print("DUNGEON_BOOT: main drawing succeeded; hiding fallback screen")
+		print("DUNGEON_BOOT: main drawing completed; hiding fallback screen")
 		fallback.hide()
 
 func _draw() -> void:
