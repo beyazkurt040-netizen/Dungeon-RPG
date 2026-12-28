@@ -20,8 +20,9 @@ func _run() -> void:
 	_test_dungeon_seeds(failures)
 	_test_run_ledger(failures)
 	_test_runtime_systems(failures)
+	_test_project_inventory(failures)
 	if failures.is_empty():
-		print("DUNGEON_TESTS: PASS characters=5 ranks=9 dungeon_seeds=300 runtime_systems=6")
+		print("DUNGEON_TESTS: PASS characters=5 ranks=9 dungeon_seeds=300 runtime_systems=6 inventory=checked")
 		quit(0)
 	else:
 		for failure in failures:
@@ -108,6 +109,7 @@ func _test_runtime_systems(failures: Array[String]) -> void:
 	var light_state := light.tick(5.0, true)
 	if float(light_state.get("fuel", 100.0)) >= 1.0 or float(light_state.get("radius", 0.0)) < light.minimum_radius:
 		failures.append("Light economy failed")
+	light.add_fuel(1.0)
 	if not light.spend_for_burst(0.2):
 		failures.append("Light burst spend failed")
 
@@ -125,3 +127,36 @@ func _test_runtime_systems(failures: Array[String]) -> void:
 		failures.append("Versioned profile load failed")
 	if FileAccess.file_exists(save_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
+
+func _test_project_inventory(failures: Array[String]) -> void:
+	var script_paths: Array[String] = []
+	var scene_paths: Array[String] = []
+	_collect_resources("res://", script_paths, scene_paths)
+	if script_paths.is_empty() or scene_paths.is_empty():
+		failures.append("Project script/scene inventory unexpectedly empty")
+		return
+	for path in script_paths:
+		if ResourceLoader.load(path) == null:
+			failures.append("Script failed to load: " + path)
+	for path in scene_paths:
+		if ResourceLoader.load(path) == null:
+			failures.append("Scene failed to load: " + path)
+
+func _collect_resources(folder: String, scripts: Array[String], scenes: Array[String]) -> void:
+	var directory := DirAccess.open(folder)
+	if directory == null:
+		return
+	directory.list_dir_begin()
+	var entry := directory.get_next()
+	while not entry.is_empty():
+		if entry != "." and entry != "..":
+			var full_path := folder.path_join(entry)
+			if directory.current_is_dir():
+				if not entry.begins_with("."):
+					_collect_resources(full_path, scripts, scenes)
+			elif entry.ends_with(".gd"):
+				scripts.append(full_path)
+			elif entry.ends_with(".tscn"):
+				scenes.append(full_path)
+		entry = directory.get_next()
+	directory.list_dir_end()
