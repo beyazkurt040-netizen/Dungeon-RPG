@@ -70,6 +70,11 @@ func _ready() -> void:
 	game_state = "menu"
 	set_process(true)
 	set_process_input(true)
+	# The boot overlay must not depend on _draw() completing.
+	var boot_overlay := get_node_or_null("BootFallback")
+	if boot_overlay != null:
+		boot_overlay.hide()
+	print("DUNGEON_BOOT: fallback overlay hidden from _ready")
 	queue_redraw()
 	_initialize_audio_after_first_frame()
 
@@ -580,24 +585,10 @@ func _draw_character_select(size: Vector2) -> void:
 	draw_rect(Rect2(size.x * 0.30, size.y * 0.87, size.x * 0.40, 48), Color("#71343a"))
 	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.87 + 31), "BU KAHRAMANLA BASLA", HORIZONTAL_ALIGNMENT_CENTER, size.x, 17, Color("#fff0d7"))
 
-func _hide_boot_fallback() -> void:
-	# Defer scene-tree visibility changes until the current draw notification ends.
-	var fallback := get_node_or_null("BootFallback")
-	if fallback != null and fallback.visible and not fallback_hide_queued:
-		fallback_hide_queued = true
-		call_deferred("_apply_hide_boot_fallback")
-
-func _apply_hide_boot_fallback() -> void:
-	var fallback := get_node_or_null("BootFallback")
-	if fallback != null and fallback.visible:
-		print("DUNGEON_BOOT: main drawing completed; hiding fallback screen")
-		fallback.hide()
-
 func _draw() -> void:
 	var size := get_viewport_rect().size
 	if game_state == "menu":
 		_draw_main_menu(size)
-		_hide_boot_fallback()
 		return
 	if game_state == "select":
 		_draw_character_select(size)
@@ -689,4 +680,3 @@ func _draw() -> void:
 		var end_text := "YENILDIN - YENIDEN BASLAT" if game_over else "ZINDAN TAMAMLANDI!"
 		draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.5), end_text, HORIZONTAL_ALIGNMENT_CENTER, size.x, 30, Color("#f0d9b0"))
 		draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.5 + 34), "YENIDEN BASLAMAK ICIN DOKUN", HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Color("#d4c8b8"))
-	_hide_boot_fallback()
