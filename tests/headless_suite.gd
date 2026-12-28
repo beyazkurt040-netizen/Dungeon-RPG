@@ -10,6 +10,7 @@ const RelicEngine = preload("res://scripts/systems/relic_engine.gd")
 const LightEconomy = preload("res://scripts/systems/light_economy.gd")
 const EnemyBrain = preload("res://scripts/systems/enemy_brain.gd")
 const SaveService = preload("res://scripts/systems/save_service.gd")
+const CombatFeedback = preload("res://scripts/systems/combat_feedback.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -22,7 +23,7 @@ func _run() -> void:
 	_test_runtime_systems(failures)
 	_test_project_inventory(failures)
 	if failures.is_empty():
-		print("DUNGEON_TESTS: PASS characters=5 ranks=9 dungeon_seeds=300 runtime_systems=6 inventory=checked")
+		print("DUNGEON_TESTS: PASS characters=5 ranks=9 dungeon_seeds=300 runtime_systems=7 inventory=checked")
 		quit(0)
 	else:
 		for failure in failures:
@@ -137,6 +138,16 @@ func _test_runtime_systems(failures: Array[String]) -> void:
 		failures.append("Enemy support AI state failed")
 	if EnemyBrain.choose_state("ranged", 120.0, 1.0, 0.0) != EnemyBrain.State.AIM:
 		failures.append("Enemy ranged AI state failed")
+
+	var feedback := CombatFeedback.new()
+	feedback.buffer_action("attack", 0.2)
+	feedback.tick(0.05)
+	if feedback.consume_buffered_action() != "attack":
+		failures.append("Buffered attack input failed")
+	feedback.add_hit_feedback(1.0)
+	feedback.tick(0.02)
+	if feedback.shake_strength <= 0.0:
+		failures.append("Combat feedback shake failed")
 
 	var save_path := "user://test_profile_architecture.json"
 	var payload := {"mastery":{"highest_rank":"ULTRA","best_combo":17}}
