@@ -17,6 +17,8 @@ const RelicEngine = preload("res://scripts/systems/relic_engine.gd")
 const LightEconomy = preload("res://scripts/systems/light_economy.gd")
 const BossDirector = preload("res://scripts/systems/boss_director.gd")
 const EnemyBrain = preload("res://scripts/systems/enemy_brain.gd")
+const SaveService = preload("res://scripts/systems/save_service.gd")
+const RunLedger = preload("res://scripts/systems/run_ledger.gd")
 
 const SFX_SAMPLE_RATE := 22050
 const DIALOGUE := [
@@ -49,6 +51,7 @@ var light_economy = LightEconomy.new()
 var boss_director = BossDirector.new()
 var boss_stagger_timer := 0.0
 var enemy_spawn_index := 0
+var run_ledger = null
 var next_attack_bonus := 0
 var joystick_touch_id := -1
 var joystick_origin := Vector2.ZERO
@@ -202,7 +205,12 @@ func _start_game() -> void:
 	var data: Dictionary = character_data[selected_character]
 	progression = Progression.new()
 	rank_state = RankSystem.create_state(selected_character)
-	dungeon_graph = DungeonGraph.generate(int(Time.get_unix_time_from_system()), 1)
+	var run_seed := int(Time.get_unix_time_from_system())
+	dungeon_graph = DungeonGraph.generate(run_seed, 1)
+	run_ledger = RunLedger.new()
+	run_ledger.character_id = selected_character
+	run_ledger.seed_value = run_seed
+	run_ledger.started_unix = run_seed
 	current_room_id = "entrance"
 	visited_rooms = {"entrance": true}
 	dungeon_keys.clear()
@@ -540,6 +548,8 @@ func _apply_player_damage(raw_damage: int) -> void:
 	var mood_guard := 0.25 if current_mood == "HUZUNLU" else 0.0
 	var damage := maxi(1, int(round(float(raw_damage - defense) * (1.0 - mood_guard))))
 	player_hp = maxi(0, player_hp - damage)
+	if run_ledger != null:
+		run_ledger.record_damage_taken(damage)
 	if player_hp <= int(progression.max_hp * 0.30):
 		next_attack_bonus = mini(40, next_attack_bonus + _fire_relic_event("on_low_hp"))
 	_set_mood("HUZUNLU" if player_hp <= int(progression.max_hp * 0.30) else "OFKELI", 5.0)
@@ -548,6 +558,7 @@ func _apply_player_damage(raw_damage: int) -> void:
 	invulnerable_timer = 0.55
 	if player_hp <= 0:
 		game_over = true
+		_save_run_result(false)
 
 func _resolve_boss_attack(boss_position: Vector2, distance: float) -> void:
 	if invulnerable_timer > 0.0 or boss_stagger_timer > 0.0:
@@ -587,7 +598,9 @@ func _damage_enemy(index: int, amount: int, force: float) -> void:
 	enemy["knockback"] = offset.normalized() * force
 	_spawn_hit_effect(enemy["pos"], str(amount), Color("#ffe09a"))
 	_play_sfx("hit")
+	run_ledger.record_hit(amount)
 	if int(enemy["hp"]) <= 0:
+		run_ledger.record_kill()
 		_grant_enemy_rewards(enemy)
 		enemies.remove_at(index)
 	else:
@@ -744,6 +757,8 @@ func _try_dodge() -> void:
 func _check_room_exit() -> void:
 	if enemies.is_empty() and not room_reward_paid:
 		room_reward_paid = true
+		if run_ledger != null:
+			run_ledger.record_room()
 		var bonus_gold := 24 + room_number * 8
 		var bonus_xp := 35 + room_number * 14
 		progression.gold += bonus_gold
@@ -790,9 +805,29 @@ func _fire_relic_event(trigger: String) -> int:
 				progression.gold += power
 	return bonus_damage
 
+func _save_run_result(won: bool) -> void:
+	if run_ledger == null or String(run_ledger.result) != "in_progress":
+		return
+	var final_rank := RankSystem.rank_name(rank_state) if not rank_state.is_empty() else "E"
+	run_ledger.finish(won, final_rank)
+	run_ledger.rooms_cleared = maxi(run_ledger.rooms_cleared, room_number - 1)
+	run_ledger.enemies_killed = total_kills
+	var loaded := SaveService.load_profile()
+	var profile: Dictionary = loaded.get("profile", {})
+	var mastery: Dictionary = profile.get("mastery", {})
+	mastery["total_runs"] = int(mastery.get("total_runs", 0)) + 1
+	mastery["total_victories"] = int(mastery.get("total_victories", 0)) + (1 if won else 0)
+	mastery["total_kills"] = int(mastery.get("total_kills", 0)) + run_ledger.enemies_killed
+	mastery["best_combo"] = maxi(int(mastery.get("best_combo", 0)), run_ledger.best_combo)
+	mastery["highest_rank_index"] = maxi(int(mastery.get("highest_rank_index", 0)), int(rank_state.get("rank_index", 0)))
+	profile["mastery"] = mastery
+	profile["last_run"] = run_ledger.to_dictionary()
+	SaveService.save_profile(profile)
+
 func _open_dungeon_path_choice() -> void:
 	if current_room_id == "boss":
 		victory = true
+		_save_run_result(true)
 		room_message = "ZINDAN TAMAMLANDI"
 		queue_redraw()
 		return
@@ -800,6 +835,7 @@ func _open_dungeon_path_choice() -> void:
 	if path_choice_options.is_empty():
 		push_error("No reachable next dungeon room from: " + current_room_id)
 		game_over = true
+		_save_run_result(false)
 		return
 	path_choice_active = true
 	queue_redraw()
@@ -1037,6 +1073,8 @@ func _draw() -> void:
 		var end_text := "YENILDIN - YENIDEN BASLAT" if game_over else "ZINDAN TAMAMLANDI!"
 		draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.5), end_text, HORIZONTAL_ALIGNMENT_CENTER, size.x, 30, Color("#f0d9b0"))
 		draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.5 + 34), "YENIDEN BASLAMAK ICIN DOKUN", HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Color("#d4c8b8"))
+		if run_ledger != null:
+			draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.5 + 62), "%d OD A  |  %d DUSMAN  |  %s" % [run_ledger.rooms_cleared, run_ledger.enemies_killed, run_ledger.highest_rank], HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, Color("#d7bd91"))
 
 
 func _hide_boot_fallback() -> void:
