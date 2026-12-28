@@ -19,11 +19,12 @@ func _run() -> void:
 	var failures: Array[String] = []
 	_test_character_matrix(failures)
 	_test_dungeon_seeds(failures)
+	_test_dungeon_routes(failures)
 	_test_run_ledger(failures)
 	_test_runtime_systems(failures)
 	_test_project_inventory(failures)
 	if failures.is_empty():
-		print("DUNGEON_TESTS: PASS characters=5 ranks=9 class_trials=5 dungeon_seeds=300 runtime_systems=7 inventory=checked")
+		print("DUNGEON_TESTS: PASS characters=5 ranks=9 class_trials=5 dungeon_seeds=300 route_paths=4 runtime_systems=7 inventory=checked")
 		quit(0)
 	else:
 		for failure in failures:
@@ -98,6 +99,42 @@ func _test_dungeon_seeds(failures: Array[String]) -> void:
 		failures.append("Dungeon key/lock traversal failed")
 	if not DungeonGraph.BIOME_PROFILES.has(String(sample.get("biome", ""))):
 		failures.append("Dungeon biome profile missing")
+
+func _test_dungeon_routes(failures: Array[String]) -> void:
+	for seed_value in range(80):
+		var graph := DungeonGraph.generate(seed_value * 65537 + 29, 1)
+		for route_kind in range(4):
+			var current := "main_1"
+			var visited := {"main_1": true}
+			var keys: Array[String] = []
+			var reached_boss := false
+			for step in range(10):
+				if current == "boss":
+					reached_boss = true
+					break
+				var options := DungeonGraph.available_next_rooms(graph, current, visited, keys)
+				if options.is_empty():
+					break
+				var selected: Dictionary = options[0]
+				if current == "junction":
+					var desired := ["main_2", "trap_hall", "side_treasure", "side_treasure"][route_kind]
+					for candidate in options:
+						if String(candidate.get("id", "")) == desired:
+							selected = candidate
+							break
+				elif current == "side_treasure":
+					var desired_side := "boss_prep" if route_kind == 3 else "ritual"
+					for candidate in options:
+						if String(candidate.get("id", "")) == desired_side:
+							selected = candidate
+							break
+				current = String(selected.get("id", ""))
+				visited[current] = true
+				if String(selected.get("key_drop", "")) == "ritual_key":
+					keys.append("ritual_key")
+			if not reached_boss:
+				failures.append("Dungeon branch route failed: seed=%d route=%d" % [seed_value, route_kind])
+				return
 
 func _test_run_ledger(failures: Array[String]) -> void:
 	var ledger = RunLedger.new()
