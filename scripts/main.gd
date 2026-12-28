@@ -898,6 +898,18 @@ func _choose_room_reward(choice: int) -> void:
 
 func _draw_main_menu(size: Vector2) -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("#100f12"))
+	# Ruined throne-hall backdrop, moon portal and two large character silhouettes.
+	var portal_center := Vector2(size.x * 0.5, size.y * 0.70)
+	draw_circle(portal_center, 150.0 + sin(menu_time * 1.7) * 3.0, Color(0.42, 0.12, 0.16, 0.10))
+	draw_arc(portal_center, 142.0, PI, TAU, 56, Color("#87534b"), 5.0)
+	draw_arc(portal_center, 126.0, PI, TAU, 56, Color("#c09a67"), 2.0)
+	for pillar_x in [size.x * 0.08, size.x * 0.92]:
+		draw_rect(Rect2(pillar_x - 16, 40, 32, size.y - 72), Color("#282329"))
+		draw_rect(Rect2(pillar_x - 21, 42, 42, 9), Color("#77604d"))
+		draw_rect(Rect2(pillar_x - 21, size.y - 40, 42, 9), Color("#77604d"))
+	PixelArt.draw_character(self, Vector2(size.x * 0.29, size.y * 0.72), selected_character, false, "KARARLI")
+	PixelArt.draw_boss(self, Vector2(size.x * 0.72, size.y * 0.72), false)
+	PixelArt.draw_boss_crown(self, Vector2(size.x * 0.72, size.y * 0.72), menu_time)
 	for i in range(9):
 		var x := fposmod(float(i) * 137.0 + menu_time * 7.0, size.x)
 		draw_line(Vector2(x, 0), Vector2(x - 90, size.y), Color(0.30, 0.22, 0.20, 0.12), 2.0)
