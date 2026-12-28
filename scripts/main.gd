@@ -6,7 +6,7 @@ const JOYSTICK_RADIUS := 58.0
 const ATTACK_RANGE := 76.0
 const ATTACK_COOLDOWN := 0.38
 const DODGE_TIME := 0.22
-const ROOM_COUNT := 5
+const ROOM_COUNT := 10
 const Progression = preload("res://scripts/game/progression.gd")
 const PixelArt = preload("res://scripts/game/pixel_art.gd")
 
@@ -47,6 +47,9 @@ var dialogue_index := 0
 var game_state := "menu"
 var selected_character := 0
 var room_reward_paid := false
+var reward_choice_active := false
+var special_cooldown := 0.0
+var defense := 0
 var total_kills := 0
 var menu_time := 0.0
 var audio_enabled := true
@@ -269,15 +272,16 @@ func _reset_game() -> void:
 func _spawn_room() -> void:
 	enemies.clear()
 	room_reward_paid = false
+	reward_choice_active = false
 	player_position = Vector2(480, 285)
 	if room_number == ROOM_COUNT:
-		_add_enemy(Vector2(480, 175), 220, 48.0, Color("#a63d42"), true)
+		_add_enemy(Vector2(480, 175), 1050, 58.0, Color("#a63d42"), true)
 	else:
-		var count := mini(2 + room_number, 6)
+		var count := mini(4 + room_number, 12)
 		for i in range(count):
-			var x := 220.0 + float((i % 3) * 250)
-			var y := 150.0 + float((i / 3) * 180)
-			_add_enemy(Vector2(x, y), 35 + room_number * 8, 32.0, Color("#8b7770"), false)
+			var angle := TAU * float(i) / float(count)
+			var spawn_pos := Vector2(480, 285) + Vector2.RIGHT.rotated(angle) * (115.0 + float(i % 3) * 22.0)
+			_add_enemy(spawn_pos, 52 + room_number * 13, 38.0 + room_number * 2.0, Color("#8b7770"), false)
 	room_message = "BOSS ODASI" if room_number == ROOM_COUNT else "ODA %d" % room_number
 	message_timer = 1.8
 
