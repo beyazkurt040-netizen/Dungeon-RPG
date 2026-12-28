@@ -24,7 +24,7 @@ func _run() -> void:
 	_test_runtime_systems(failures)
 	_test_project_inventory(failures)
 	if failures.is_empty():
-		print("DUNGEON_TESTS: PASS characters=5 ranks=9 class_trials=5 dungeon_seeds=300 route_paths=4 runtime_systems=7 inventory=checked")
+		print("DUNGEON_TESTS: PASS characters=5 ranks=9 class_trials=5 dungeon_seeds=300 route_paths=4 runtime_systems=7 enemy_roles=5 inventory=checked")
 		quit(0)
 	else:
 		for failure in failures:
@@ -184,6 +184,14 @@ func _test_runtime_systems(failures: Array[String]) -> void:
 		failures.append("Enemy support AI state failed")
 	if EnemyBrain.choose_state("ranged", 120.0, 1.0, 0.0) != EnemyBrain.State.AIM:
 		failures.append("Enemy ranged AI state failed")
+	if EnemyBrain.choose_state("flanker", 120.0, 1.0, 0.0) != EnemyBrain.State.FLANK:
+		failures.append("Enemy flanker AI state failed")
+	if EnemyBrain.choose_state("tank", 60.0, 1.0, 0.0) != EnemyBrain.State.TELEGRAPH:
+		failures.append("Enemy tank telegraph state failed")
+	if EnemyBrain.choose_state("bruiser", 30.0, 0.1, 0.0) != EnemyBrain.State.RETREAT:
+		failures.append("Enemy low-health retreat state failed")
+	if EnemyBrain.choose_state("ranged", 120.0, 1.0, 0.5) != EnemyBrain.State.APPROACH:
+		failures.append("Enemy cooldown recovery state failed")
 
 	var feedback := CombatFeedback.new()
 	feedback.buffer_action("attack", 0.2)
