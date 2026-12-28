@@ -449,7 +449,7 @@ func _spawn_room() -> void:
 
 func _add_enemy(pos: Vector2, hp: int, speed: float, tint: Color, is_boss: bool) -> void:
 	var roles := ["bruiser", "flanker", "ranged", "support", "tank"]
-	var role := "boss" if is_boss else roles[enemy_spawn_index % roles.size()]
+	var role: String = "boss" if is_boss else String(roles[enemy_spawn_index % roles.size()])
 	enemy_spawn_index += 1
 	enemies.append({"pos": pos, "hp": hp, "max_hp": hp, "speed": speed, "tint": tint, "boss": is_boss, "role": role, "strafe_side": -1.0 if enemy_spawn_index % 2 == 0 else 1.0, "xp": 100 if is_boss else 20, "gold": 50 if is_boss else 5 + room_number * 2, "hit_timer": 0.0, "attack_timer": 0.0, "telegraph_timer": 0.0, "knockback": Vector2.ZERO})
 
@@ -465,7 +465,7 @@ func _update_enemies(delta: float) -> void:
 		var distance := offset.length()
 		if bool(enemy["boss"]):
 			if boss_stagger_timer <= 0.0 and not was_telegraphing and float(enemy["attack_timer"]) <= 0.0 and distance <= 190.0:
-				var pattern := ["ring_burst", "cross_lanes", "fractured_core"][clampi(boss_director.phase - 1, 0, 2)]
+				var pattern: String = String(["ring_burst", "cross_lanes", "fractured_core"][clampi(boss_director.phase - 1, 0, 2)])
 				enemy["telegraph_timer"] = 0.9
 				boss_director.begin_telegraph(pattern, 0.9)
 			elif was_telegraphing and float(enemy["telegraph_timer"]) <= 0.0:
@@ -568,7 +568,7 @@ func _apply_player_damage(raw_damage: int) -> void:
 func _resolve_boss_attack(boss_position: Vector2, distance: float) -> void:
 	if invulnerable_timer > 0.0 or boss_stagger_timer > 0.0:
 		return
-	var phase := boss_director.phase
+	var phase: int = int(boss_director.phase)
 	var hits := false
 	if phase == 1:
 		hits = distance <= 150.0
