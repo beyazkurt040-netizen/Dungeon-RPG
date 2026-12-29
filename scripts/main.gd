@@ -1084,8 +1084,15 @@ func _draw_character_select(size: Vector2) -> void:
 	var meta := MetaProgression.normalize(saved.get("profile", {}).get("meta", {}))
 	var hp_cost := MetaProgression.upgrade_cost("health", int(meta["health_level"]))
 	var damage_cost := MetaProgression.upgrade_cost("damage", int(meta["damage_level"]))
-	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.845), "RUH %d | KALICI CAN +%d (Lv.%d / %d) | KALICI HASAR +%d (Lv.%d / %d)" % [int(meta["soul_shards"]), MetaProgression.health_bonus(meta), int(meta["health_level"]), hp_cost, MetaProgression.damage_bonus(meta), int(meta["damage_level"]), damage_cost], HORIZONTAL_ALIGNMENT_CENTER, size.x, 12, Color("#a8d2bd"))
-	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.865), "SOL: CAN GELISTIR | SAG: HASAR GELISTIR", HORIZONTAL_ALIGNMENT_CENTER, size.x, 11, Color("#d6b778"))
+	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.835), "RUH PARCASI: %d" % int(meta["soul_shards"]), HORIZONTAL_ALIGNMENT_CENTER, size.x, 12, Color("#a8d2bd"))
+	var upgrade_y := size.y * 0.845
+	var upgrade_height := 24.0
+	var health_rect := Rect2(size.x * 0.12, upgrade_y, size.x * 0.36, upgrade_height)
+	var damage_rect := Rect2(size.x * 0.52, upgrade_y, size.x * 0.36, upgrade_height)
+	_draw_ui_panel(health_rect, Color("#303c36"), Color("#7fa18b"), Color("#a8d2bd"))
+	_draw_ui_panel(damage_rect, Color("#3b3030"), Color("#b28a48"), Color("#f0d9b0"))
+	draw_string(ThemeDB.fallback_font, Vector2(health_rect.position.x, upgrade_y + 17), "CAN +%d | Lv.%d | %d RUH" % [MetaProgression.health_bonus(meta), int(meta["health_level"]), hp_cost], HORIZONTAL_ALIGNMENT_CENTER, health_rect.size.x, 11, Color("#e0e8d7"))
+	draw_string(ThemeDB.fallback_font, Vector2(damage_rect.position.x, upgrade_y + 17), "HASAR +%d | Lv.%d | %d RUH" % [MetaProgression.damage_bonus(meta), int(meta["damage_level"]), damage_cost], HORIZONTAL_ALIGNMENT_CENTER, damage_rect.size.x, 11, Color("#f0d9b0"))
 	draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.08, size.y * 0.47), "<", HORIZONTAL_ALIGNMENT_CENTER, 40, 38, Color("#e2c68d"))
 	draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.88, size.y * 0.47), ">", HORIZONTAL_ALIGNMENT_CENTER, 40, 38, Color("#e2c68d"))
 	_draw_ui_panel(Rect2(size.x * 0.30, size.y * 0.87, size.x * 0.40, 48), Color("#71343a"), Color("#d5a96c"), Color("#f0d5a2"))
