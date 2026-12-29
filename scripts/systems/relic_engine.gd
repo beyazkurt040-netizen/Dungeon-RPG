@@ -14,6 +14,14 @@ const CURSES := {
 	"fading_light": {"trigger":"on_low_hp", "effect":"shadow_damage", "power":20, "cost":"torch_radius", "cost_value":0.25}
 }
 
+static func available_relics(owned_ids: Array) -> Array[String]:
+	var available: Array[String] = []
+	for relic_id in RELICS.keys():
+		if not String(relic_id) in owned_ids:
+			available.append(String(relic_id))
+	available.sort()
+	return available
+
 static func resolve(trigger: String, relic_ids: Array, curse_ids: Array, context: Dictionary = {}) -> Array[Dictionary]:
 	var results: Array[Dictionary] = []
 	for id in relic_ids:
