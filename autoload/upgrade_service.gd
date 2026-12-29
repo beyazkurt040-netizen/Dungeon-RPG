@@ -1,6 +1,6 @@
 extends Node
 ## Upgrade policy is data/config driven; no dependency on UI or entity scripts.
-@export_range(0.0, 1.0) var success_by_level: Array[float] = [1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2]
+@export var success_by_level: Array[float] = [1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2]
 @export_range(0.0, 1.0) var downgrade_chance: float = 0.45
 @export_range(0.0, 1.0) var destroy_chance: float = 0.08
 var _rng := RandomNumberGenerator.new()
