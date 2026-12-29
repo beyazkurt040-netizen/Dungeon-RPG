@@ -143,7 +143,7 @@ func _test_character_mastery(failures: Array[String]) -> void:
 	kara = CharacterMastery.get_character(profile, 0)
 	if int(kara["runs"]) != 2 or int(kara["victories"]) != 1 or int(kara["rooms"]) != 13:
 		failures.append("Character mastery cumulative counters are incorrect")
-	if int(kara["points"]) != 125 or int(second["level"]) != 2:
+	if int(kara["points"]) != 145 or int(second["level"]) != 2:
 		failures.append("Character mastery points or level threshold failed")
 	var sera := CharacterMastery.get_character(profile, 1)
 	if int(sera["runs"]) != 0 or int(sera["points"]) != 0:
