@@ -323,10 +323,10 @@ func _input(event: InputEvent) -> void:
 			elif game_state == "select":
 				if p.y > size.y * 0.10 and p.y < size.y * 0.20:
 					selected_difficulty = posmod(selected_difficulty + 1, DifficultySystem.LEVELS.size())
-				elif p.y > size.y * 0.84:
-					_start_game()
-				elif p.y > size.y * 0.75 and p.y < size.y * 0.84:
+				elif p.y > size.y * 0.82 and p.y < size.y * 0.87:
 					_buy_meta_upgrade("health" if p.x < size.x * 0.5 else "damage")
+				elif p.y > size.y * 0.87:
+					_start_game()
 				elif p.x < size.x * 0.22:
 					selected_character = (selected_character + character_data.size() - 1) % character_data.size()
 				elif p.x > size.x * 0.78:
@@ -1079,14 +1079,14 @@ func _draw_character_select(size: Vector2) -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.60), String(data["name"]), HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, data["color"])
 	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.60 + 26), String(data["role"]), HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, Color("#d1c2ae"))
 	draw_multiline_string(ThemeDB.fallback_font, Vector2(size.x * 0.15, size.y * 0.68), String(data["story"]), HORIZONTAL_ALIGNMENT_CENTER, size.x * 0.70, 18, 14, Color("#e0d6c8"))
-	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.80), "CAN %d   HASAR %d   HIZ %d" % [int(data["hp"]), int(data["damage"]), int(data["speed"])], HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, Color("#d6b778"))
+	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.77), "CAN %d   HASAR %d   HIZ %d" % [int(data["hp"]), int(data["damage"]), int(data["speed"])], HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, Color("#d6b778"))
 	var saved := SaveService.load_profile()
 	var meta := MetaProgression.normalize(saved.get("profile", {}).get("meta", {}))
 	var hp_cost := MetaProgression.upgrade_cost("health", int(meta["health_level"]))
 	var damage_cost := MetaProgression.upgrade_cost("damage", int(meta["damage_level"]))
-	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.835), "RUH PARCASI: %d" % int(meta["soul_shards"]), HORIZONTAL_ALIGNMENT_CENTER, size.x, 12, Color("#a8d2bd"))
-	var upgrade_y := size.y * 0.845
-	var upgrade_height := 24.0
+	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.81), "RUH PARCASI: %d" % int(meta["soul_shards"]), HORIZONTAL_ALIGNMENT_CENTER, size.x, 12, Color("#a8d2bd"))
+	var upgrade_y := size.y * 0.825
+	var upgrade_height := 22.0
 	var health_rect := Rect2(size.x * 0.12, upgrade_y, size.x * 0.36, upgrade_height)
 	var damage_rect := Rect2(size.x * 0.52, upgrade_y, size.x * 0.36, upgrade_height)
 	_draw_ui_panel(health_rect, Color("#303c36"), Color("#7fa18b"), Color("#a8d2bd"))
