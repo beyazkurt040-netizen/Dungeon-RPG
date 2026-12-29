@@ -25,6 +25,10 @@ func _run() -> void:
 	skill.id = &"test_skill"
 	skill.sp_cost = 20
 	assert(skill.sp_cost == 20)
+	var sword := load("res://data/items/iron_sword.tres") as ItemData
+	assert(sword != null and sword.id == &"iron_sword")
+	var raider_data := load("res://data/mobs/stone_raider.tres") as MobData
+	assert(raider_data != null and raider_data.max_hp == 80.0)
 	var shader := load("res://shaders/upgrade_glint.gdshader") as Shader
 	assert(shader != null)
 	var main_scene := load("res://scenes/3d/main_3d.tscn") as PackedScene
@@ -35,5 +39,15 @@ func _run() -> void:
 	assert(instance.get_node_or_null("Player") != null)
 	assert(instance.get_node_or_null("World/LootSpawner") != null)
 	assert(instance.get_node_or_null("HUD/HPBar") != null)
+	assert(instance.get_node_or_null("Player/PlayerHitbox") is Area3D)
+	var player_hitbox := instance.get_node("Player/PlayerHitbox") as Area3D
+	assert(player_hitbox.collision_layer == 8 and player_hitbox.collision_mask == 4)
+	var mob_hitbox := instance.get_node("World/MobSpawner/StoneRaider/MobHitbox") as Area3D
+	assert(mob_hitbox.collision_layer == 16 and mob_hitbox.collision_mask == 2)
+	assert(root.get_node_or_null("EventBus") != null)
+	assert(root.get_node_or_null("CombatService") != null)
+	assert(root.get_node_or_null("InventoryService") != null)
+	assert(root.get_node_or_null("UpgradeService") != null)
+	assert(root.get_node_or_null("PoolManager") != null)
 	print("3D contract tests passed.")
 	quit(0)
