@@ -528,7 +528,7 @@ func _update_enemies(delta: float) -> void:
 					if ally_index >= 0:
 						var ally: Dictionary = enemies[ally_index]
 						if enemy_pos.distance_to(ally["pos"]) > 46.0:
-							enemy_pos += (ally["pos"] - enemy_pos).normalized() * float(enemy["speed"]) * delta
+							enemy_pos += (ally["pos"] - enemy_pos).normalized() * float(enemy["speed"]) * enemy_speed_multiplier * delta
 						elif float(enemy["attack_timer"]) <= 0.0:
 							ally["hp"] = mini(int(ally["max_hp"]), int(ally["hp"]) + 28)
 							ally["hit_timer"] = 0.25
@@ -544,7 +544,7 @@ func _update_enemies(delta: float) -> void:
 						enemy["telegraph_timer"] = 0.85
 				EnemyBrain.State.ATTACK:
 					if distance > 0.01:
-						enemy_pos += offset.normalized() * float(enemy["speed"]) * float(RankSystem.build_modifiers(rank_state).get("enemy_speed_mult", 1.0)) * delta
+						enemy_pos += offset.normalized() * float(enemy["speed"]) * enemy_speed_multiplier * delta
 			if was_telegraphing and float(enemy["telegraph_timer"]) <= 0.0:
 				if role == "ranged":
 					if distance <= 285.0:
