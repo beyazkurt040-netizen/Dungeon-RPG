@@ -1,4 +1,4 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://entities/player/player_controller.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/3d/damage_popup_pool.gd" id="2_popups"]
@@ -33,6 +33,11 @@ fog_depth_end = 70.0
 volumetric_fog_enabled = true
 volumetric_fog_density = 0.012
 glow_hdr_threshold = 1.15
+
+[sub_resource type="StandardMaterial3D" id="Material_ground_stone"]
+albedo_color = Color(0.31, 0.29, 0.25, 1)
+metallic = 0.0
+roughness = 0.92
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
 size = Vector3(50, 1, 50)
@@ -74,6 +79,7 @@ shape = SubResource("BoxShape3D_ground")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="World/Ground"]
 mesh = SubResource("BoxMesh_ground")
+material_override = SubResource("Material_ground_stone")
 
 [node name="Player" type="CharacterBody3D" parent="."]
 position = Vector3(0, 1, 3)
