@@ -136,3 +136,104 @@ static func evaluate_trial(state: Dictionary, stats: Dictionary) -> bool:
 	completed.append(trial_id)
 	state["completed_trials"] = completed
 	return true
+
+
+# Converts selected branch and mutation IDs into modifiers consumed by live combat.
+# All values are additive except damage/speed multipliers, which default to 1.0.
+static func build_modifiers(state: Dictionary) -> Dictionary:
+	var result := {
+		"damage_mult": 1.0,
+		"attack_speed_mult": 1.0,
+		"incoming_damage_mult": 1.0,
+		"crit_bonus": 0.0,
+		"crit_damage_bonus": 0.0,
+		"special_mult": 1.0,
+		"move_speed_mult": 1.0,
+		"heal_on_kill": 0.0,
+		"enemy_speed_mult": 1.0
+	}
+	match String(state.get("branch_id", "")):
+		"blood_oath":
+			result["damage_mult"] *= 1.18
+			result["incoming_damage_mult"] *= 1.08
+		"deep_shadow":
+			result["damage_mult"] *= 1.10
+			result["crit_bonus"] += 0.05
+		"executioner":
+			result["damage_mult"] *= 1.10
+		"deadeye":
+			result["crit_bonus"] += 0.16
+			result["damage_mult"] *= 0.96
+		"storm_pattern":
+			result["special_mult"] *= 1.20
+			result["damage_mult"] *= 0.94
+		"tempo_archer":
+			result["attack_speed_mult"] *= 1.18
+		"iron_bastion":
+			result["incoming_damage_mult"] *= 0.76
+			result["move_speed_mult"] *= 0.92
+		"shock_reactor":
+			result["special_mult"] *= 1.24
+		"siege_anchor":
+			result["incoming_damage_mult"] *= 0.88
+			result["damage_mult"] *= 1.08
+		"rampage":
+			result["damage_mult"] *= 1.16
+		"breaker":
+			result["damage_mult"] *= 1.12
+		"quakeborn":
+			result["special_mult"] *= 1.25
+			result["attack_speed_mult"] *= 0.94
+		"conduit":
+			result["special_mult"] *= 1.20
+		"sanctum":
+			result["incoming_damage_mult"] *= 0.88
+			result["special_mult"] *= 1.10
+		"overload":
+			result["damage_mult"] *= 1.24
+			result["incoming_damage_mult"] *= 1.10
+	for mutation_variant in state.get("mutations", []):
+		match String(mutation_variant):
+			"red_trail":
+				result["attack_speed_mult"] *= 1.07
+			"vein_return":
+				result["heal_on_kill"] += 0.06
+			"blind_angle":
+				result["crit_damage_bonus"] += 0.35
+			"last_breath":
+				result["damage_mult"] *= 1.08
+			"piercing_line":
+				result["damage_mult"] *= 1.10
+			"echo_bolt":
+				result["crit_bonus"] += 0.08
+			"frost_fan":
+				result["enemy_speed_mult"] *= 0.90
+			"still_focus":
+				result["crit_bonus"] += 0.10
+			"stone_skin":
+				result["incoming_damage_mult"] *= 0.90
+			"returning_thunder":
+				result["special_mult"] *= 1.18
+			"anchor_field":
+				result["enemy_speed_mult"] *= 0.90
+			"shared_cover":
+				result["incoming_damage_mult"] *= 0.94
+			"momentum_core":
+				result["damage_mult"] *= 1.12
+			"shatter_plate":
+				result["damage_mult"] *= 1.10
+			"quake_step":
+				result["special_mult"] *= 1.10
+			"unyielding":
+				result["incoming_damage_mult"] *= 0.88
+				result["attack_speed_mult"] *= 0.96
+			"soul_return":
+				result["special_mult"] *= 1.12
+			"confluence":
+				result["damage_mult"] *= 1.10
+			"overload_valve":
+				result["special_mult"] *= 1.20
+				result["incoming_damage_mult"] *= 1.05
+			"stable_rune":
+				result["incoming_damage_mult"] *= 0.90
+	return result
