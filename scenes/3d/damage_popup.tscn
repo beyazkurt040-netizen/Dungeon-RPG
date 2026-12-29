@@ -1,0 +1,7 @@
+[gd_scene load_steps=1 format=3]
+
+[node name="DamagePopup" type="Label"]
+visible = false
+mouse_filter = 2
+theme_override_font_sizes/font_size = 22
+text = "0"
