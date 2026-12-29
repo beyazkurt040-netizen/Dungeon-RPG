@@ -136,6 +136,8 @@ player_path = NodePath("../Player")
 hp_bar_path = NodePath("HPBar")
 sp_bar_path = NodePath("SPBar")
 hp_label_path = NodePath("HPLabel")
+inventory_panel_path = NodePath("InventoryPanel")
+blacksmith_panel_path = NodePath("BlacksmithPanel")
 
 [node name="HPBar" type="ProgressBar" parent="HUD"]
 offset_left = 18.0
@@ -196,3 +198,37 @@ offset_top = 18.0
 offset_right = 360.0
 offset_bottom = 54.0
 text = "3D PROTOTYPE  |  HP 100  |  SP 100"
+
+[node name="InventoryButton" type="Button" parent="HUD"]
+offset_left = 18.0
+offset_top = 78.0
+offset_right = 142.0
+offset_bottom = 116.0
+text = "Inventory"
+
+[node name="BlacksmithButton" type="Button" parent="HUD"]
+offset_left = 150.0
+offset_top = 78.0
+offset_right = 274.0
+offset_bottom = 116.0
+text = "Blacksmith"
+
+[node name="InventoryPanel" type="PanelContainer" parent="HUD"]
+visible = false
+offset_left = 280.0
+offset_top = 90.0
+offset_right = 620.0
+offset_bottom = 390.0
+
+[node name="InventoryTitle" type="Label" parent="HUD/InventoryPanel"]
+text = "Inventory — grid UI hook"
+
+[node name="BlacksmithPanel" type="PanelContainer" parent="HUD"]
+visible = false
+offset_left = 630.0
+offset_top = 90.0
+offset_right = 940.0
+offset_bottom = 390.0
+
+[node name="BlacksmithTitle" type="Label" parent="HUD/BlacksmithPanel"]
+text = "Blacksmith — upgrade UI hook"
