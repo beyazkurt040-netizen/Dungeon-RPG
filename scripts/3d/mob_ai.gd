@@ -1,7 +1,7 @@
 extends CharacterBody3D
+class_name MobAI3D
 
 const LOOT_PICKUP_SCENE: PackedScene = preload("res://scenes/3d/world_pickup.tscn")
-class_name MobAI3D
 
 signal health_changed(current: float, maximum: float)
 signal died(loot_id: String, world_position: Vector3)
