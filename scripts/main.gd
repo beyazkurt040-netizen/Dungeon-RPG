@@ -1133,8 +1133,8 @@ func _draw_main_menu(size: Vector2) -> void:
 		draw_rect(Rect2(pillar_x - 16, 40, 32, size.y - 72), Color("#282329"))
 		draw_rect(Rect2(pillar_x - 21, 42, 42, 9), Color("#77604d"))
 		draw_rect(Rect2(pillar_x - 21, size.y - 40, 42, 9), Color("#77604d"))
-	PixelArt.draw_character(self, Vector2(size.x * 0.29, size.y * 0.72), selected_character, false, "KARARLI")
-	PixelArt.draw_boss(self, Vector2(size.x * 0.72, size.y * 0.72), false)
+	PixelArt.draw_character(self, Vector2(size.x * 0.29, size.y * 0.72), selected_character, false, "KARARLI", menu_time)
+	PixelArt.draw_boss(self, Vector2(size.x * 0.72, size.y * 0.72), false, menu_time)
 	PixelArt.draw_boss_crown(self, Vector2(size.x * 0.72, size.y * 0.72), menu_time)
 	for i in range(9):
 		var x := fposmod(float(i) * 137.0 + menu_time * 7.0, size.x)
@@ -1157,7 +1157,7 @@ func _draw_character_select(size: Vector2) -> void:
 	var data: Dictionary = character_data[selected_character]
 	var center := Vector2(size.x * 0.5, size.y * 0.40)
 	draw_circle(center, 76.0, Color(0.24, 0.19, 0.18, 0.8))
-	PixelArt.draw_character(self, center, selected_character, false, "KARARLI")
+	PixelArt.draw_character(self, center, selected_character, false, "KARARLI", menu_time)
 	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.60), String(data["name"]), HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, data["color"])
 	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.60 + 26), String(data["role"]), HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, Color("#d1c2ae"))
 	draw_multiline_string(ThemeDB.fallback_font, Vector2(size.x * 0.15, size.y * 0.68), String(data["story"]), HORIZONTAL_ALIGNMENT_CENTER, size.x * 0.70, 18, 14, Color("#e0d6c8"))
@@ -1271,7 +1271,7 @@ func _draw() -> void:
 		var p: Vector2 = enemy["pos"]
 		var hit := float(enemy["hit_timer"]) > 0.0
 		if enemy["boss"]:
-			PixelArt.draw_boss(self, p, hit)
+			PixelArt.draw_boss(self, p, hit, animation_time)
 			PixelArt.draw_boss_crown(self, p, animation_time)
 		else:
 			var role := String(enemy.get("role", "bruiser"))
@@ -1299,7 +1299,7 @@ func _draw() -> void:
 
 	var bob := sin(animation_time * (13.0 if moving else 3.0)) * (2.0 if moving else 0.8)
 	var draw_position := player_position + Vector2(0, bob) + combat_feedback.shake_offset(animation_time)
-	PixelArt.draw_character(self, draw_position, selected_character, invulnerable_timer > 0.0, current_mood)
+	PixelArt.draw_character(self, draw_position, selected_character, invulnerable_timer > 0.0, current_mood, animation_time)
 	if attack_animation_timer > 0.0:
 		_draw_attack_animation(draw_position)
 	_draw_special_effects()
