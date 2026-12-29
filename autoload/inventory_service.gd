@@ -39,10 +39,20 @@ func add_item(item_id: StringName, count: int = 1) -> bool:
 	return true
 
 func equip_item(slot: StringName, item_instance: Resource) -> bool:
-	if not item_instance is ItemInstance or item_instance.data == null or item_instance.data.equip_slot != slot:
+	var candidate := item_instance as ItemInstance
+	if candidate == null or candidate.data == null or candidate.is_destroyed or candidate.data.equip_slot != slot:
 		return false
-	equipment[slot] = item_instance
-	get_node("/root/EventBus").equipment_changed.emit(slot, item_instance)
+	if not items.has(candidate):
+		return false
+	var previous := equipment.get(slot) as ItemInstance
+	if previous != null and items.size() >= capacity:
+		get_node("/root/EventBus").inventory_full.emit(previous.data.id, 1)
+		return false
+	items.erase(candidate)
+	if previous != null:
+		items.append(previous)
+	equipment[slot] = candidate
+	get_node("/root/EventBus").equipment_changed.emit(slot, candidate)
 	_emit_changed()
 	return true
 
