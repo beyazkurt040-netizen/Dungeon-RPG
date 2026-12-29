@@ -2,11 +2,11 @@ extends RefCounted
 class_name DifficultySystem
 
 const LEVELS: Array[Dictionary] = [
-	{"id":"easy","name":"BASIT","enemy_hp":0.82,"enemy_speed":0.90,"incoming_damage":0.75,"rewards":0.90},
+	{"id":"easy","name":"BASIT","enemy_hp":0.80,"enemy_speed":0.90,"incoming_damage":0.70,"rewards":0.90},
 	{"id":"normal","name":"NORMAL","enemy_hp":1.0,"enemy_speed":1.0,"incoming_damage":1.0,"rewards":1.0},
-	{"id":"hard","name":"ZOR","enemy_hp":1.25,"enemy_speed":1.08,"incoming_damage":1.20,"rewards":1.20},
-	{"id":"ultra","name":"ULTRA","enemy_hp":1.55,"enemy_speed":1.16,"incoming_damage":1.50,"rewards":1.45},
-	{"id":"impossible","name":"IMKANSIZ","enemy_hp":1.90,"enemy_speed":1.25,"incoming_damage":1.85,"rewards":1.80}
+	{"id":"hard","name":"ZOR","enemy_hp":1.30,"enemy_speed":1.10,"incoming_damage":1.25,"rewards":1.20},
+	{"id":"ultra","name":"ULTRA","enemy_hp":1.75,"enemy_speed":1.22,"incoming_damage":1.65,"rewards":1.55},
+	{"id":"impossible","name":"IMKANSIZ","enemy_hp":2.25,"enemy_speed":1.32,"incoming_damage":2.10,"rewards":2.00}
 ]
 
 static func clamp_index(index: int) -> int:
