@@ -21,7 +21,8 @@ func add_item(item_id: StringName, count: int = 1) -> bool:
 			var current := entry as ItemInstance
 			if current != null and current.data != null and current.data.id == item_id:
 				existing_space += maxi(0, stack_limit - current.stack_count)
-	var required_slots := ceili(float(maxi(0, count - existing_space)) / float(stack_limit))
+	var required_count := maxi(0, count - existing_space)
+	var required_slots: int = ceili(required_count / stack_limit)
 	if required_slots > capacity - items.size():
 		get_node("/root/EventBus").inventory_full.emit(item_id, count)
 		return false
