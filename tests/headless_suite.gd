@@ -19,6 +19,9 @@ const RoomEventSystem = preload("res://scripts/systems/room_event_system.gd")
 const MetaProgression = preload("res://scripts/systems/meta_progression.gd")
 const CharacterMastery = preload("res://scripts/systems/character_mastery.gd")
 const SpecialVisuals = preload("res://scripts/systems/special_visuals.gd")
+const HERO_SHEET: Texture2D = preload("res://assets/hero_sheet.svg")
+const ENEMY_SHEET: Texture2D = preload("res://assets/enemy_sheet.svg")
+const STONE_FLOOR: Texture2D = preload("res://assets/stone_floor.svg")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -32,6 +35,7 @@ func _run() -> void:
 	_test_meta_progression(failures)
 	_test_character_mastery(failures)
 	_test_special_visual_profiles(failures)
+	_test_visual_assets(failures)
 	_test_dungeon_seeds(failures)
 	_test_dungeon_routes(failures)
 	_test_run_ledger(failures)
@@ -133,6 +137,18 @@ func _test_meta_progression(failures: Array[String]) -> void:
 	var invalid := MetaProgression.purchase(meta, "unknown")
 	if bool(invalid.get("success", true)):
 		failures.append("Meta progression accepted an unknown upgrade")
+
+func _test_visual_assets(failures: Array[String]) -> void:
+	# Atlas geometry is part of the rendering contract: each creature occupies one 112x96 cell.
+	if HERO_SHEET.get_width() != 560 or HERO_SHEET.get_height() != 96:
+		failures.append("Hero atlas dimensions changed; expected five 112x96 cells")
+	if ENEMY_SHEET.get_width() != 672 or ENEMY_SHEET.get_height() != 96:
+		failures.append("Enemy atlas dimensions changed; expected six 112x96 cells")
+	if STONE_FLOOR.get_width() != 128 or STONE_FLOOR.get_height() != 128:
+		failures.append("Stone floor texture dimensions changed; expected 128x128 tile")
+	for resource_path in ["res://assets/hero_sheet.svg", "res://assets/enemy_sheet.svg", "res://assets/stone_floor.svg"]:
+		if not ResourceLoader.exists(resource_path):
+			failures.append("Required visual resource is missing: " + resource_path)
 
 func _test_special_visual_profiles(failures: Array[String]) -> void:
 	var kinds: Dictionary = {}
