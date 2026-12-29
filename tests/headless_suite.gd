@@ -187,6 +187,14 @@ func _test_dungeon_seeds(failures: Array[String]) -> void:
 			failures.append("Dungeon seed failed %d: %s" % [seed_value, str(report.get("errors", []))])
 			return
 	var sample := DungeonGraph.generate(77)
+	if sample.get("nodes", []).size() != 10:
+		failures.append("Dungeon floor does not contain the expanded 10-room layout")
+	var has_gauntlet := false
+	for room in sample.get("nodes", []):
+		if String(room.get("id", "")) == "gauntlet":
+			has_gauntlet = true
+	if not has_gauntlet:
+		failures.append("Dungeon gauntlet room is missing")
 	var locked_edge: Dictionary = {}
 	for edge in sample.get("edges", []):
 		if bool(edge.get("locked", false)):
