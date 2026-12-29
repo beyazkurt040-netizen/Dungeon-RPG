@@ -31,7 +31,9 @@ func acquire(scene: PackedScene, parent: Node) -> Node:
 	else:
 		instance = scene.instantiate()
 		instance.set_meta("pool_scene_key", key)
-	if instance.get_parent() != parent:
+	if instance.get_parent() == null:
+		parent.add_child(instance)
+	elif instance.get_parent() != parent:
 		instance.reparent(parent)
 	instance.show()
 	if instance.has_method("on_pool_acquired"):
