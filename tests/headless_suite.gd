@@ -151,6 +151,20 @@ func _test_character_mastery(failures: Array[String]) -> void:
 	var normalized := CharacterMastery.normalize({"runs":-4,"victories":9,"points":-10})
 	if int(normalized["runs"]) != 0 or int(normalized["victories"]) != 0 or int(normalized["points"]) != 0:
 		failures.append("Character mastery did not sanitize invalid save data")
+	var task_profile := {"character_mastery":{"0":{"kills":100,"runs":1,"points":20}}}
+	var task := CharacterMastery.task_info(task_profile, 0)
+	if not bool(task["complete"]) or int(task["reward"]) != 40:
+		failures.append("Character-specific task did not complete at its target")
+	var rewarded := CharacterMastery.record_run(task_profile, 0, 1, 1, false, 1, 1)
+	var rewarded_entry: Dictionary = CharacterMastery.get_character(rewarded["profile"], 0)
+	if int(rewarded["task_reward"]) != 40 or not bool(rewarded_entry["task_reward_claimed"]):
+		failures.append("Character-specific task reward was not granted exactly once")
+	var repeated := CharacterMastery.record_run(rewarded["profile"], 0, 1, 1, false, 1, 1)
+	if int(repeated["task_reward"]) != 0:
+		failures.append("Character-specific task reward was granted more than once")
+	var capped_progress := CharacterMastery.progress_to_next(2500)
+	if int(capped_progress["level"]) != 9 or float(capped_progress["ratio"]) != 1.0:
+		failures.append("Mastery progress bar did not handle maximum level")
 
 func _test_room_events(failures: Array[String]) -> void:
 	var ambush := RoomEventSystem.new()
