@@ -8,6 +8,7 @@ signal died(loot_id: String, world_position: Vector3)
 
 enum State { IDLE, PATROL, CHASE, ATTACK, RETURN, DEAD }
 
+@export var mob_data: MobData
 @export var max_health: float = 65.0
 @export var attack_damage: float = 8.0
 @export var move_speed: float = 3.2
@@ -28,9 +29,19 @@ var _attack_timer: float = 0.0
 var _knockback: Vector3 = Vector3.ZERO
 
 func _ready() -> void:
+	if mob_data != null:
+		max_health = mob_data.max_hp
+		attack_damage = mob_data.atk
+		move_speed = mob_data.move_speed
+		aggro_radius = mob_data.aggro_radius
+		leash_distance = mob_data.leash_radius
+		attack_cooldown = mob_data.attack_cooldown
 	health = max_health
 	spawn_position = global_position
+	add_to_group("mob")
 	add_to_group("mobs")
+	collision_layer = 1 << 2
+	collision_mask = (1 << 0) | (1 << 1)
 	if not player_path.is_empty():
 		_player = get_node_or_null(player_path) as Node3D
 	if navigation_agent:
@@ -123,11 +134,18 @@ func _face(point: Vector3) -> void:
 	if direction.length_squared() > 0.001:
 		rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 0.18)
 
-func take_damage(amount: float, source_position: Vector3) -> float:
+func get_defense() -> float:
+	return mob_data.def if mob_data != null else 0.0
+
+func apply_knockback(impulse: Vector3) -> void:
+	_knockback = impulse
+
+func take_damage(amount: float, attacker: Node) -> float:
 	if state == State.DEAD:
 		return 0.0
 	var applied := maxf(amount, 0.0)
 	health = clampf(health - applied, 0.0, max_health)
+	var source_position := (attacker as Node3D).global_position if attacker is Node3D else global_position - Vector3.FORWARD
 	var away := global_position - source_position
 	away.y = 0.0
 	if away.length_squared() > 0.001:
