@@ -138,6 +138,8 @@ sp_bar_path = NodePath("SPBar")
 hp_label_path = NodePath("HPLabel")
 inventory_panel_path = NodePath("InventoryPanel")
 blacksmith_panel_path = NodePath("BlacksmithPanel")
+inventory_button_path = NodePath("InventoryButton")
+blacksmith_button_path = NodePath("BlacksmithButton")
 
 [node name="HPBar" type="ProgressBar" parent="HUD"]
 offset_left = 18.0
