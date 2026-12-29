@@ -1,6 +1,9 @@
-[gd_scene load_steps=1 format=3]
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ui/damage_popup.gd" id="1_popup"]
 
 [node name="DamagePopup" type="Label"]
+script = ExtResource("1_popup")
 visible = false
 mouse_filter = 2
 theme_override_font_sizes/font_size = 22
