@@ -25,9 +25,12 @@ func _ready() -> void:
 		_blacksmith_button.pressed.connect(toggle_blacksmith)
 	if is_instance_valid(_player) and _player.has_signal("health_changed"):
 		_player.health_changed.connect(_on_health_changed)
+	if is_instance_valid(_player) and _player.has_signal("sp_changed"):
+		_player.sp_changed.connect(set_sp)
 	var controller := _player as PlayerController3D
 	if controller != null:
 		_on_health_changed(controller.health, controller.max_health)
+		set_sp(controller.sp, controller.max_sp)
 
 func _on_health_changed(current: float, maximum: float) -> void:
 	if is_instance_valid(_hp_bar):
