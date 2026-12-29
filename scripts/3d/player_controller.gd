@@ -28,6 +28,7 @@ var _is_attacking: bool = false
 var _hit_stop_active: bool = false
 
 func _ready() -> void:
+	_ensure_input_actions()
 	health = max_health
 	add_to_group("player")
 	health_changed.emit(health, max_health)
@@ -45,6 +46,16 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y = minf(velocity.y, 0.0)
 	move_and_slide()
+
+func _ensure_input_actions() -> void:
+	var bindings := {"move_forward": KEY_W, "move_back": KEY_S, "move_left": KEY_A, "move_right": KEY_D, "attack": KEY_SPACE}
+	for action in bindings:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
+		if InputMap.action_get_events(action).is_empty():
+			var event := InputEventKey.new()
+			event.physical_keycode = bindings[action]
+			InputMap.action_add_event(action, event)
 
 func _move_camera_relative(delta: float) -> void:
 	var input_vector := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
@@ -96,7 +107,7 @@ func _collect_attack_targets() -> Array[Node]:
 		var offset := mob.global_position - origin
 		var flat := Vector3(offset.x, 0.0, offset.z)
 		if flat.length() <= attack_range and flat.normalized().dot(-global_transform.basis.z) > 0.15:
-			if flat.length() <= attack_radius or flat.length() <= attack_range:
+			if flat.length() <= attack_range and absf(offset.y) <= 2.0:
 				result.append(node)
 	return result
 
