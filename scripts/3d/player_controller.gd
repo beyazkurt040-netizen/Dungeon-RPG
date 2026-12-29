@@ -19,8 +19,7 @@ signal died
 @export var hit_stop_duration: float = 0.045
 @export var camera_pivot: Node3D
 @export var attack_origin: Node3D
-@export var service_hub_path: NodePath
-@onready var service_hub: Node = get_node_or_null(service_hub_path)
+@export var attack_area: Area3D
 
 var health: float
 var _combo_index: int = 0
@@ -33,6 +32,8 @@ func _ready() -> void:
 	_ensure_input_actions()
 	health = max_health
 	add_to_group("player")
+	collision_layer = 1 << 1
+	collision_mask = (1 << 0) | (1 << 2)
 	health_changed.emit(health, max_health)
 
 func _physics_process(delta: float) -> void:
@@ -91,11 +92,8 @@ func try_attack() -> void:
 	for target in hits:
 		if target.has_method("take_damage"):
 			var damage := attack_damage * (1.0 + 0.15 * float(_combo_index - 1))
-			var applied: float = 0.0
-			if is_instance_valid(service_hub) and service_hub.has_method("deal_damage"):
-				applied = service_hub.deal_damage(target, damage, global_position)
-			elif target.has_method("take_damage"):
-				applied = target.take_damage(damage, global_position)
+			var direction := (target.global_position - global_position).normalized()
+			var applied := CombatService.apply_damage(self, target, damage, false, direction * 3.5, &"physical")
 			hit_confirmed.emit(target, applied, false)
 			_start_hit_stop()
 	await get_tree().create_timer(0.16).timeout
@@ -103,6 +101,11 @@ func try_attack() -> void:
 
 func _collect_attack_targets() -> Array[Node]:
 	var result: Array[Node] = []
+	if is_instance_valid(attack_area):
+		for body in attack_area.get_overlapping_bodies():
+			if body.is_in_group("mob") or body.is_in_group("mobs"):
+				result.append(body)
+		return result
 	var origin := global_position
 	if is_instance_valid(attack_origin):
 		origin = attack_origin.global_position
