@@ -121,10 +121,15 @@ func _move_to(destination: Vector3) -> void:
 			_face(destination)
 
 func _spawn_loot() -> void:
+	if mob_data != null and not mob_data.loot_table.is_empty():
+		var spawner := get_tree().get_first_node_in_group("loot_spawner")
+		if is_instance_valid(spawner) and spawner.has_method("spawn_from_table"):
+			spawner.spawn_from_table(mob_data.loot_table, global_position)
+			return
 	var pickup := LOOT_PICKUP_SCENE.instantiate() as Area3D
 	if pickup == null:
 		return
-	pickup.set("item_id", loot_id)
+	pickup.set("item_id", StringName(loot_id))
 	get_tree().current_scene.add_child(pickup)
 	pickup.global_position = global_position + Vector3(0.0, 0.35, 0.0)
 
