@@ -85,7 +85,7 @@ attack_area = NodePath("PlayerHitbox")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Player"]
 shape = SubResource("CapsuleShape3D_player")
 
-[node name="Visual" type="MeshInstance3D" parent="Player"]
+[node name="Visual" type="MeshInstance3D" parent="Player" groups=["upgrade_visual"]]
 position = Vector3(0, 0.9, 0)
 mesh = SubResource("CapsuleMesh_player")
 material_override = SubResource("ShaderMaterial_upgrade")
