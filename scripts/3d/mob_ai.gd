@@ -4,7 +4,7 @@ class_name MobAI3D
 const LOOT_PICKUP_SCENE: PackedScene = preload("res://scenes/3d/world_pickup.tscn")
 
 signal health_changed(current: float, maximum: float)
-signal died(loot_id: String, world_position: Vector3)
+signal died(loot_id: StringName, world_position: Vector3)
 
 enum State { IDLE, PATROL, CHASE, ATTACK, RETURN, DEAD }
 
@@ -17,7 +17,7 @@ enum State { IDLE, PATROL, CHASE, ATTACK, RETURN, DEAD }
 @export var attack_cooldown: float = 1.4
 @export var leash_distance: float = 16.0
 @export var knockback_strength: float = 4.0
-@export var loot_id: String = "stone_raider_basic"
+@export var loot_id: StringName = &"stone_raider_basic"
 @export var navigation_agent: NavigationAgent3D
 @export var player_path: NodePath
 
@@ -134,7 +134,7 @@ func _spawn_loot() -> void:
 	var pickup := LOOT_PICKUP_SCENE.instantiate() as Area3D
 	if pickup == null:
 		return
-	pickup.set("item_id", StringName(loot_id))
+	pickup.set("item_id", loot_id)
 	get_tree().current_scene.add_child(pickup)
 	pickup.global_position = global_position + Vector3(0.0, 0.35, 0.0)
 
