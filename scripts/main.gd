@@ -388,14 +388,14 @@ func _input(event: InputEvent) -> void:
 			elif pause_point.y > pause_size.y * 0.53 and pause_point.y < pause_size.y * 0.66:
 				game_paused = false
 				_reset_game()
-			elif pause_point.y > pause_size.y * 0.68 and pause_point.y < pause_size.y * 0.82:
+			elif pause_point.y > pause_size.y * 0.68 and pause_point.y < pause_size.y * 0.78:
 				if pause_point.x < pause_size.x * 0.5:
 					audio_volume = maxf(0.0, audio_volume - 0.1)
 				else:
 					audio_volume = minf(1.0, audio_volume + 0.1)
 				AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.001, audio_volume)))
 				_save_audio_settings()
-			elif pause_point.y > pause_size.y * 0.82:
+			elif pause_point.y > pause_size.y * 0.78 and pause_point.y < pause_size.y * 0.90:
 				audio_enabled = not audio_enabled
 				AudioServer.set_bus_mute(0, not audio_enabled)
 				_save_audio_settings()
@@ -1384,7 +1384,7 @@ func _draw() -> void:
 
 func _draw_pause_menu(size: Vector2) -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.015, 0.012, 0.02, 0.86))
-	var panel := Rect2(size.x * 0.24, size.y * 0.20, size.x * 0.52, size.y * 0.62)
+	var panel := Rect2(size.x * 0.24, size.y * 0.17, size.x * 0.52, size.y * 0.73)
 	_draw_ui_panel(panel, Color("#211d23"), Color("#a98458"), Color("#d8bd91"))
 	draw_string(ThemeDB.fallback_font, Vector2(0, panel.position.y + 42), "DURAKLATILDI", HORIZONTAL_ALIGNMENT_CENTER, size.x, 25, Color("#e4c99e"))
 	var resume_rect := Rect2(size.x * 0.32, size.y * 0.39, size.x * 0.36, 48)
