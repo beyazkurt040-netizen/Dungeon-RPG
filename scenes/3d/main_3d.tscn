@@ -1,0 +1,94 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/3d/player_controller.gd" id="1_player"]
+[ext_resource type="Script" path="res://scripts/3d/damage_popup_pool.gd" id="2_popups"]
+[ext_resource type="Script" path="res://scripts/3d/upgrade_system.gd" id="3_upgrade"]
+[ext_resource type="PackedScene" path="res://scenes/3d/mob.tscn" id="4_mob"]
+[ext_resource type="Shader" path="res://assets/shaders/upgrade_glow.gdshader" id="5_shader"]
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 1
+background_color = Color(0.12, 0.16, 0.2, 1)
+ambient_light_source = 3
+ambient_light_color = Color(0.58, 0.62, 0.7, 1)
+ambient_light_energy = 0.65
+tonemap_mode = 3
+glow_enabled = true
+glow_intensity = 0.35
+fog_enabled = true
+fog_light_color = Color(0.72, 0.57, 0.39, 1)
+fog_density = 0.008
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
+size = Vector3(50, 1, 50)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ground"]
+size = Vector3(50, 1, 50)
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
+radius = 0.38
+height = 1.8
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_player"]
+radius = 0.38
+height = 1.8
+
+[node name="Main3D" type="Node3D"]
+
+[node name="World" type="Node3D" parent="."]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="World"]
+environment = SubResource("Environment_main")
+
+[node name="Sun" type="DirectionalLight3D" parent="World"]
+rotation = Vector3(-0.75, -0.55, 0)
+light_color = Color(1, 0.78, 0.56, 1)
+light_energy = 1.25
+shadow_enabled = true
+
+[node name="Ground" type="StaticBody3D" parent="World"]
+position = Vector3(0, -0.5, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="World/Ground"]
+shape = SubResource("BoxShape3D_ground")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="World/Ground"]
+mesh = SubResource("BoxMesh_ground")
+
+[node name="Player" type="CharacterBody3D" parent="."]
+position = Vector3(0, 1, 3)
+collision_layer = 2
+collision_mask = 1 | 4
+script = ExtResource("1_player")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Player"]
+shape = SubResource("CapsuleShape3D_player")
+
+[node name="Visual" type="MeshInstance3D" parent="Player"]
+position = Vector3(0, 0.9, 0)
+mesh = SubResource("CapsuleMesh_player")
+
+[node name="CameraPivot" type="Node3D" parent="Player"]
+position = Vector3(0, 1.5, 0)
+
+[node name="SpringArm3D" type="SpringArm3D" parent="Player/CameraPivot"]
+spring_length = 5.0
+collision_mask = 1 | 4
+
+[node name="Camera3D" type="Camera3D" parent="Player/CameraPivot/SpringArm3D"]
+current = true
+fov = 70.0
+
+[node name="MobSpawner" type="Node3D" parent="World"]
+
+[node name="StoneRaider" parent="World/MobSpawner" instance=ExtResource("4_mob")]
+position = Vector3(2, 1, -3)
+
+[node name="DamagePopupPool" type="CanvasLayer" parent="."]
+script = ExtResource("2_popups")
+camera = NodePath("../Player/CameraPivot/SpringArm3D/Camera3D")
+
+[node name="UpgradeService" type="Node" parent="."]
+script = ExtResource("3_upgrade")
