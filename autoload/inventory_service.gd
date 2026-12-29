@@ -1,0 +1,84 @@
+extends Node
+## Data-only inventory service; UI is a subscriber, never a dependency.
+signal stats_changed(total_atk: float, total_def: float)
+@export_range(1, 200) var capacity: int = 40
+var items: Array[Resource] = []
+var equipment: Dictionary = {}
+var total_atk: float = 0.0
+var total_def: float = 0.0
+
+func add_item(item_id: StringName, count: int = 1) -> bool:
+	if item_id.is_empty() or count <= 0:
+		return false
+	var data := _find_item_data(item_id)
+	if data == null:
+		push_error("InventoryService: unknown item_id '%s'." % item_id)
+		return false
+	if data.category == ItemData.Category.CONSUMABLE or data.category == ItemData.Category.MATERIAL:
+		for entry in items:
+			if entry is ItemInstance and entry.data.id == item_id and entry.data.max_stack > 1:
+				entry.stack_count = mini(entry.stack_count + count, entry.data.max_stack)
+				_emit_changed()
+				return true
+	if items.size() >= capacity:
+		get_node("/root/EventBus").inventory_full.emit(item_id, count)
+		return false
+	var instance := ItemInstance.new()
+	instance.data = data
+	instance.stack_count = mini(count, maxi(data.max_stack, 1))
+	items.append(instance)
+	_emit_changed()
+	return true
+
+func equip_item(slot: StringName, item_instance: Resource) -> bool:
+	if not item_instance is ItemInstance or item_instance.data == null or item_instance.data.equip_slot != slot:
+		return false
+	equipment[slot] = item_instance
+	get_node("/root/EventBus").equipment_changed.emit(slot, item_instance)
+	_emit_changed()
+	return true
+
+func consume_item(item_id: StringName) -> bool:
+	for i in range(items.size()):
+		var instance := items[i] as ItemInstance
+		if instance != null and instance.data.id == item_id and instance.stack_count > 0:
+			instance.stack_count -= 1
+			if instance.stack_count <= 0:
+				items.remove_at(i)
+			_emit_changed()
+			return true
+	return false
+
+func recalculate_stats() -> void:
+	total_atk = 0.0
+	total_def = 0.0
+	for slot in equipment:
+		var instance := equipment[slot] as ItemInstance
+		if instance == null or instance.data == null:
+			continue
+		var level := clampi(instance.upgrade_level, 0, 9)
+		total_atk += instance.data.base_atk * (1.0 + 0.12 * level)
+		total_def += instance.data.base_def * (1.0 + 0.10 * level)
+	stats_changed.emit(total_atk, total_def)
+
+func _emit_changed() -> void:
+	recalculate_stats()
+	get_node("/root/EventBus").inventory_changed.emit()
+
+func _find_item_data(item_id: StringName) -> ItemData:
+	# Register data assets here or replace with a ResourceUID/catalog loader.
+	for path in ["res://data/items/"]:
+		var dir := DirAccess.open(path)
+		if dir == null:
+			continue
+		dir.list_dir_begin()
+		var file := dir.get_next()
+		while not file.is_empty():
+			if file.ends_with(".tres"):
+				var resource := load(path + file) as ItemData
+				if resource != null and resource.id == item_id:
+					dir.list_dir_end()
+					return resource
+			file = dir.get_next()
+		dir.list_dir_end()
+	return null
