@@ -39,7 +39,7 @@ jobs:
             echo "Main scene emitted a script error."
             exit 1
           fi
-      - name: Run architecture regression suite
+      - name: Launch 3D vertical-slice scene in headless smoke test\n        run: |\n          set -o pipefail\n          Godot_v4.4.1-stable_linux.x86_64 --headless --path . res://scenes/3d/main_3d.tscn --quit-after 3 2>&1 | tee artifacts/3d-scene-smoke.log\n          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" artifacts/3d-scene-smoke.log; then\n            echo "3D vertical-slice scene emitted a script error."\n            exit 1\n          fi\n      - name: Run architecture regression suite
         run: |
           set -o pipefail
           Godot_v4.4.1-stable_linux.x86_64 --headless --path . --script res://tests/headless_suite.gd 2>&1 | tee artifacts/regression.log
