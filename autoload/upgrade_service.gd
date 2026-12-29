@@ -15,7 +15,7 @@ func try_upgrade(item_instance: Resource) -> Dictionary:
 	if old_level >= 9:
 		return _result(false, false, old_level, "MAX_LEVEL")
 	var roll := _rng.randf()
-	var success_rate := success_by_level[old_level] if old_level < success_by_level.size() else 0.15
+	var success_rate := clampf(success_by_level[old_level] if old_level < success_by_level.size() else 0.15, 0.0, 1.0)
 	var result: Dictionary
 	if roll < success_rate:
 		item_instance.upgrade_level = old_level + 1
@@ -28,6 +28,14 @@ func try_upgrade(item_instance: Resource) -> Dictionary:
 		result = _result(false, false, item_instance.upgrade_level, "DOWNGRADED")
 	else:
 		result = _result(false, false, old_level, "FAILED")
+	var visual_updated := false
+	for visual in get_tree().get_nodes_in_group("upgrade_visual"):
+		if visual is MeshInstance3D:
+			visual_updated = UpgradeVisualApplier.apply_to_mesh(visual as MeshInstance3D, item_instance.upgrade_level) or visual_updated
+	result["visual_updated"] = visual_updated
+	if not visual_updated:
+		result["visual_error"] = "NO_COMPATIBLE_UPGRADE_MATERIAL"
+		push_error("UpgradeService: upgraded item has no registered mesh with upgrade_level ShaderMaterial.")
 	get_node("/root/EventBus").upgrade_resolved.emit(item_instance, result)
 	return result
 
