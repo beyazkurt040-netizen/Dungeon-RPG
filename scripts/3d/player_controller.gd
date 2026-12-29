@@ -6,6 +6,8 @@ signal attack_started(combo_index: int)
 signal hit_confirmed(target: Node, damage: float, critical: bool)
 signal died
 
+enum CombatState { IDLE, COMBO_1, COMBO_2, COMBO_3, SKILL, STAGGER, DEAD }
+
 @export var move_speed: float = 5.5
 @export var acceleration: float = 18.0
 @export var rotation_speed: float = 12.0
@@ -17,11 +19,16 @@ signal died
 @export var combo_reset_time: float = 0.85
 @export var hit_stop_scale: float = 0.08
 @export var hit_stop_duration: float = 0.045
+@export_range(0.001, 0.02) var camera_sensitivity: float = 0.006
+@export_range(-80.0, -5.0) var camera_pitch_min: float = -45.0
+@export_range(5.0, 80.0) var camera_pitch_max: float = 35.0
 @export var camera_pivot: Node3D
 @export var attack_origin: Node3D
 @export var attack_area: Area3D
 
 var health: float
+var combat_state: CombatState = CombatState.IDLE
+var _camera_dragging: bool = false
 var _combo_index: int = 0
 var _combo_timer: float = 0.0
 var _attack_cooldown: float = 0.0
@@ -36,11 +43,21 @@ func _ready() -> void:
 	collision_mask = (1 << 0) | (1 << 2)
 	health_changed.emit(health, max_health)
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+		_camera_dragging = event.pressed
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if _camera_dragging else Input.MOUSE_MODE_VISIBLE
+	elif event is InputEventMouseMotion and _camera_dragging and is_instance_valid(camera_pivot):
+		camera_pivot.rotation.y -= event.relative.x * camera_sensitivity
+		camera_pivot.rotation.x = clampf(camera_pivot.rotation.x - event.relative.y * camera_sensitivity, deg_to_rad(camera_pitch_min), deg_to_rad(camera_pitch_max))
+
 func _physics_process(delta: float) -> void:
 	_combo_timer = maxf(0.0, _combo_timer - delta)
 	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
 	if _combo_timer <= 0.0:
 		_combo_index = 0
+		if combat_state in [CombatState.COMBO_1, CombatState.COMBO_2, CombatState.COMBO_3]:
+			combat_state = CombatState.IDLE
 	_move_camera_relative(delta)
 	if Input.is_action_just_pressed("attack"):
 		try_attack()
@@ -83,6 +100,7 @@ func try_attack() -> void:
 	if _attack_cooldown > 0.0 or _is_attacking:
 		return
 	_combo_index = (_combo_index % 3) + 1
+	combat_state = [CombatState.IDLE, CombatState.COMBO_1, CombatState.COMBO_2, CombatState.COMBO_3][_combo_index]
 	_combo_timer = combo_reset_time
 	_attack_cooldown = 0.28
 	_is_attacking = true
@@ -101,6 +119,8 @@ func try_attack() -> void:
 			_start_hit_stop()
 	await get_tree().create_timer(0.16).timeout
 	_is_attacking = false
+	if combat_state != CombatState.DEAD:
+		combat_state = CombatState.IDLE
 
 func _collect_attack_targets() -> Array[Node]:
 	var result: Array[Node] = []
@@ -137,5 +157,6 @@ func receive_damage(amount: float) -> void:
 	health = clampf(health - maxf(amount, 0.0), 0.0, max_health)
 	health_changed.emit(health, max_health)
 	if health <= 0.0:
+		combat_state = CombatState.DEAD
 		died.emit()
 		set_physics_process(false)
