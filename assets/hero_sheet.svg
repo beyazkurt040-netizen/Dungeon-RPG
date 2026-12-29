@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="96" viewBox="0 0 560 96">
+<defs>
+ <linearGradient id="steel" x2="0" y2="1"><stop stop-color="#f0e7d5"/><stop offset="1" stop-color="#7e8791"/></linearGradient>
+ <linearGradient id="cloth" x2="0" y2="1"><stop stop-color="#777c86"/><stop offset="1" stop-color="#292d38"/></linearGradient>
+</defs>
+<g shape-rendering="crispEdges">
+<!-- Warden: charcoal plate, crimson mantle, longsword -->
+<g transform="translate(24 0)">
+ <ellipse cx="32" cy="84" rx="20" ry="5" fill="#08090d" opacity=".7"/>
+ <path d="M17 47h30l8 26-23 13-23-13z" fill="#692f39" stroke="#171820" stroke-width="3"/>
+ <path d="M20 48h24l5 23-17 11-17-11z" fill="#a84b4e"/>
+ <path d="M22 49l10 8 10-8 5 19-15 10-15-10z" fill="#353b48"/>
+ <path d="M15 43h34v17H15z" fill="#252b36" stroke="#10131a" stroke-width="3"/>
+ <path d="M18 43l5-12h22l5 12-7 13H25z" fill="#69727d" stroke="#171b24" stroke-width="3"/>
+ <path d="M23 32l3-12 6-5 7 5 4 12-6 8H28z" fill="#d4b99a" stroke="#171820" stroke-width="3"/>
+ <path d="M22 27l2-12 9-7 10 8 1 11-7-5-7 2-6 7z" fill="#252a33"/>
+ <path d="M27 31h4v3h-4zm10 0h4v3h-4z" fill="#e8d7a6"/>
+ <path d="M17 49l-9 15 8 5 10-13m22-7 9 13-8 6-10-12" fill="#9ba3aa" stroke="#171820" stroke-width="3"/>
+ <path d="M53 55L68 21l5 2-14 36z" fill="url(#steel)" stroke="#20232c" stroke-width="2"/>
+ <path d="M49 56l13-5 3 4-13 7z" fill="#c39b55"/>
+ <path d="M20 73h10v10H18zm19 0h10v10H39z" fill="#222733"/>
+ <path d="M14 79h17v5H14zm22 0h17v5H36z" fill="#11151c"/>
+ <path d="M31 45h3v17h-3z" fill="#c49a50"/>
+</g>
+<!-- Shade: hooded rogue, twin blades, violet sash -->
+<g transform="translate(136 0)">
+ <ellipse cx="32" cy="84" rx="20" ry="5" fill="#08090d" opacity=".7"/>
+ <path d="M12 48h40l5 28-25 10L7 76z" fill="#392b48" stroke="#17131f" stroke-width="3"/>
+ <path d="M16 51l16 8 16-8 4 20-20 9-20-9z" fill="#664a78"/>
+ <path d="M17 48h30v16H17z" fill="#282434" stroke="#15131d" stroke-width="3"/>
+ <path d="M16 36l4-18 12-10 13 10 5 18-8 13H23z" fill="#292337" stroke="#15131d" stroke-width="3"/>
+ <path d="M22 32l4-8 6-3 7 3 4 8-8 8H27z" fill="#c7a88f"/>
+ <path d="M19 26l2-13 11-8 12 8 3 13-9-6-9 1-7 8z" fill="#171722"/>
+ <path d="M25 32h5v3h-5zm10 0h5v3h-5z" fill="#d9c7ee"/>
+ <path d="M13 50L5 62l8 7 12-12m23-7 9 13-8 7-12-13" fill="#574465" stroke="#17131f" stroke-width="3"/>
+ <path d="M10 61L1 35l4-2 12 25zM53 61l9-26 4 2-12 27z" fill="url(#steel)" stroke="#25202e" stroke-width="2"/>
+ <path d="M8 65l8-4 3 4-8 5zm40 0l8-4 3 4-8 5z" fill="#b58c56"/>
+ <path d="M17 75h12v9H15zm19 0h12v9H36z" fill="#252231"/>
+ <path d="M13 81h17v4H13zm22 0h17v4H35z" fill="#11131a"/>
+ <path d="M27 49l5 7 5-7-5 17z" fill="#b47bcb"/>
+</g>
+<!-- Arcanist: teal robe, luminous staff, gold runes -->
+<g transform="translate(248 0)">
+ <ellipse cx="32" cy="84" rx="20" ry="5" fill="#08090d" opacity=".7"/>
+ <path d="M12 45h40l9 33-29 9L3 78z" fill="#24474f" stroke="#13232b" stroke-width="3"/>
+ <path d="M15 49l17 9 17-9 5 25-22 8-22-8z" fill="#35717a"/>
+ <path d="M17 47h30v16H17z" fill="#23383e" stroke="#13232b" stroke-width="3"/>
+ <path d="M17 34l5-18 10-8 11 8 5 18-8 13H25z" fill="#c4ad91" stroke="#17252a" stroke-width="3"/>
+ <path d="M19 26l4-15 9-7 12 8 3 15-9-7-9 1-7 7z" fill="#1d343b"/>
+ <path d="M25 32h5v3h-5zm10 0h5v3h-5z" fill="#9af4f4"/>
+ <path d="M18 48l-10 16 8 7 13-14m19-9 10 16-8 7-13-14" fill="#2a626c" stroke="#13232b" stroke-width="3"/>
+ <path d="M56 73L61 16" stroke="#8c6842" stroke-width="5"/>
+ <path d="M53 17l8-12 9 11-9 13z" fill="#61d9e9" stroke="#b4f7f7" stroke-width="2"/>
+ <path d="M58 15l3-5 4 6-4 5z" fill="#e8ffff"/>
+ <path d="M17 76h12v8H15zm19 0h12v8H36z" fill="#233a40"/>
+ <path d="M13 82h17v4H13zm22 0h17v4H35z" fill="#11191e"/>
+ <path d="M29 50h6v19h-6z" fill="#d6b15f"/>
+ <path d="M22 62l4-4 4 4-4 4zm15 0l4-4 4 4-4 4z" fill="#8be3df"/>
+</g>
+<!-- Reaver: heavy leather, fur shoulder, broad axe -->
+<g transform="translate(360 0)">
+ <ellipse cx="32" cy="84" rx="22" ry="5" fill="#08090d" opacity=".7"/>
+ <path d="M9 44h46l8 34-31 9L1 78z" fill="#79502f" stroke="#241b17" stroke-width="4"/>
+ <path d="M13 51l19 8 19-8 6 25-25 6-25-6z" fill="#9b683c"/>
+ <path d="M13 43h38v19H13z" fill="#3b3028" stroke="#241b17" stroke-width="3"/>
+ <path d="M17 31l5-15 10-7 12 8 5 16-8 13H25z" fill="#c4a486" stroke="#241b17" stroke-width="3"/>
+ <path d="M18 26l4-13 10-7 12 8 3 14-10-6-8 2-8 7z" fill="#362a23"/>
+ <path d="M25 31h5v4h-5zm10 0h5v4h-5z" fill="#f2d49a"/>
+ <path d="M13 46l-12 13 10 9 15-13m26-9 10 13-9 8-13-14" fill="#a4764c" stroke="#241b17" stroke-width="3"/>
+ <path d="M56 59L69 28" stroke="#67452d" stroke-width="7"/>
+ <path d="M62 29l8-18 15 5-7 20-12 5z" fill="#aeb6ba" stroke="#30343a" stroke-width="3"/>
+ <path d="M68 16l12 5-3 6-12-5z" fill="#e0e0d8"/>
+ <path d="M15 76h14v9H13zm21 0h14v9H36z" fill="#49372b"/>
+ <path d="M11 83h19v4H11zm23 0h19v4H34z" fill="#171716"/>
+ <path d="M30 46h5v25h-5z" fill="#c49a50"/>
+</g>
+<!-- Ranger: moss cloak, leather gear, recurved bow -->
+<g transform="translate(472 0)">
+ <ellipse cx="32" cy="84" rx="20" ry="5" fill="#08090d" opacity=".7"/>
+ <path d="M12 45h40l7 32-27 9L5 77z" fill="#40573a" stroke="#1c281f" stroke-width="3"/>
+ <path d="M15 49l17 9 17-9 5 24-22 9-22-9z" fill="#64764c"/>
+ <path d="M17 45h30v18H17z" fill="#3b4d36" stroke="#1c281f" stroke-width="3"/>
+ <path d="M17 33l5-17 10-8 12 8 5 17-8 13H25z" fill="#cbb394" stroke="#1c281f" stroke-width="3"/>
+ <path d="M18 27l4-14 10-7 12 8 3 14-10-6-8 2-8 7z" fill="#293c2c"/>
+ <path d="M25 32h5v3h-5zm10 0h5v3h-5z" fill="#e1e9bb"/>
+ <path d="M16 48L5 62l9 8 13-14m21-8 9 14-8 7-13-14" fill="#516843" stroke="#1c281f" stroke-width="3"/>
+ <path d="M57 22q22 25 0 51" fill="none" stroke="#c5a36c" stroke-width="4"/>
+ <path d="M57 22q-8 25 0 51" fill="none" stroke="#e0d0a7" stroke-width="1.5"/>
+ <path d="M17 76h12v9H15zm19 0h12v9H36z" fill="#344632"/>
+ <path d="M13 83h17v4H13zm22 0h17v4H35z" fill="#151b16"/>
+ <path d="M28 49l8 7-8 17-4-17z" fill="#b18a4e"/>
+ <path d="M20 59h24" stroke="#d1b77c" stroke-width="2"/>
+</g>
+</g></svg>

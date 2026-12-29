@@ -1,8 +1,6 @@
 name: Godot project check
 
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -13,13 +11,131 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Cache Godot imports
+        uses: actions/cache@v4
+        with:
+          path: .godot/imported
+          key: ${{ runner.os }}-godot-4.4.1-imports
       - name: Install Godot
         run: |
           wget -q "https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip" -O godot.zip
           unzip -q godot.zip -d godot-bin
           chmod +x godot-bin/Godot_v4.4.1-stable_linux.x86_64
           echo "$PWD/godot-bin" >> "$GITHUB_PATH"
-      - name: Import project resources
-        run: Godot_v4.4.1-stable_linux.x86_64 --headless --editor --path . --quit
+      - name: Import project resources and reject script errors
+        run: |
+          mkdir -p artifacts
+          set -o pipefail
+          Godot_v4.4.1-stable_linux.x86_64 --headless --editor --path . --quit 2>&1 | tee artifacts/import.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" artifacts/import.log; then
+            echo "Godot reported a script loading error during import."
+            exit 1
+          fi
       - name: Launch main scene in headless smoke test
-        run: Godot_v4.4.1-stable_linux.x86_64 --headless --path . --quit-after 3
+        run: |
+          set -o pipefail
+          Godot_v4.4.1-stable_linux.x86_64 --headless --path . --quit-after 3 2>&1 | tee artifacts/scene-smoke.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" artifacts/scene-smoke.log; then
+            echo "Main scene emitted a script error."
+            exit 1
+          fi
+      - name: Run architecture regression suite
+        run: |
+          set -o pipefail
+          Godot_v4.4.1-stable_linux.x86_64 --headless --path . --script res://tests/headless_suite.gd 2>&1 | tee artifacts/regression.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" artifacts/regression.log; then
+            echo "Regression suite emitted a script error."
+            exit 1
+          fi
+      - name: Upload validation logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-validation-logs
+          path: artifacts/
+          if-no-files-found: ignore
+
+  android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Configure Android SDK
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "Android sdkmanager was not found."
+            exit 1
+          fi
+          echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
+      - name: Accept licenses and install Android packages
+        run: |
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;23.2.8568313"
+      - name: Install Godot 4.4.1 and export templates
+        run: |
+          VERSION="4.4.1"
+          wget -q "https://github.com/godotengine/godot/releases/download/${VERSION}-stable/Godot_v${VERSION}-stable_linux.x86_64.zip" -O godot.zip
+          unzip -q godot.zip -d godot-bin
+          chmod +x godot-bin/Godot_v${VERSION}-stable_linux.x86_64
+          echo "$PWD/godot-bin" >> "$GITHUB_PATH"
+          wget -q "https://github.com/godotengine/godot/releases/download/${VERSION}-stable/Godot_v${VERSION}-stable_export_templates.tpz" -O templates.tpz
+          mkdir -p "$HOME/.local/share/godot/export_templates/${VERSION}.stable"
+          unzip -q templates.tpz -d "$HOME/.local/share/godot/export_templates/${VERSION}.stable"
+          if [ -d "$HOME/.local/share/godot/export_templates/${VERSION}.stable/templates" ]; then
+            mv "$HOME/.local/share/godot/export_templates/${VERSION}.stable/templates/"* "$HOME/.local/share/godot/export_templates/${VERSION}.stable/"
+            rmdir "$HOME/.local/share/godot/export_templates/${VERSION}.stable/templates"
+          fi
+      - name: Create temporary debug signing key
+        run: |
+          mkdir -p build
+          keytool -genkeypair -keystore build/debug.keystore -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+      - name: Configure Godot Android SDK paths
+        run: |
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/debug_keystore = "$GITHUB_WORKSPACE/build/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+      - name: Import project and reject script errors
+        run: |
+          set -o pipefail
+          Godot_v4.4.1-stable_linux.x86_64 --headless --editor --path . --quit 2>&1 | tee build/import.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" build/import.log; then
+            echo "Cannot export APK while project scripts fail to load."
+            exit 1
+          fi
+      - name: Export Android APK
+        run: |
+          set -o pipefail
+          Godot_v4.4.1-stable_linux.x86_64 --headless --verbose --path . --export-debug "Android" build/DungeonRPG.apk 2>&1 | tee build/export.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" build/export.log; then
+            echo "Android export encountered a script loading error."
+            exit 1
+          fi
+      - name: Verify APK signature
+        run: |
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose build/DungeonRPG.apk
+      - name: Check APK output
+        run: test -s build/DungeonRPG.apk
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DungeonRPG-Android
+          path: build/DungeonRPG.apk
+          if-no-files-found: error

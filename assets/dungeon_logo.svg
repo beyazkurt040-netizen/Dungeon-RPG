@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360">
+<defs>
+ <linearGradient id="stone" x2="0" y2="1"><stop stop-color="#d2c8a9"/><stop offset=".22" stop-color="#77766e"/><stop offset=".62" stop-color="#35343a"/><stop offset="1" stop-color="#17151b"/></linearGradient>
+ <linearGradient id="edge" x2="0" y2="1"><stop stop-color="#fff0c8"/><stop offset=".5" stop-color="#8c806b"/><stop offset="1" stop-color="#171318"/></linearGradient>
+ <filter id="shadow" x="-20%" y="-30%" width="140%" height="170%"><feGaussianBlur in="SourceAlpha" stdDeviation="8"/><feOffset dy="9"/><feComponentTransfer><feFuncA type="linear" slope=".9"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<g filter="url(#shadow)" stroke="#100e13" stroke-width="18" stroke-linejoin="round">
+ <path d="M65 74 L112 22 L155 63 L1045 63 L1088 22 L1135 74 L1170 124 L1120 144 L1120 238 L1082 286 L118 286 L80 238 L80 144 L30 124Z" fill="#29252a"/>
+ <path d="M84 105 L120 62 L150 94 L1050 94 L1080 62 L1116 105 L1092 140 L1092 224 L1060 260 L140 260 L108 224 L108 140Z" fill="#454047" stroke="#9b8a6c" stroke-width="6"/>
+ <text x="600" y="221" text-anchor="middle" font-family="Georgia,serif" font-size="164" font-weight="900" letter-spacing="-8" fill="url(#stone)" stroke="url(#edge)" stroke-width="5">DUNGEON</text>
+</g>
+<g fill="none" stroke="#ed4b35" stroke-width="7" stroke-linecap="round">
+ <path d="M190 142 l18 16 -8 22 24 15 M395 123 l-15 22 13 18 -8 26 M790 128 l16 20 -11 19 18 20 M1010 142 l-18 16 8 22 -24 15"/>
+</g>
+<g fill="#f7a14d"><circle cx="207" cy="181" r="5"/><circle cx="389" cy="164" r="4"/><circle cx="804" cy="166" r="5"/><circle cx="993" cy="181" r="5"/></g>
+<path d="M485 277 L535 296 L565 278 L600 322 L635 278 L665 296 L715 277 L680 338 L520 338Z" fill="#252027" stroke="#a08b70" stroke-width="7"/>
+<path d="M553 302 L566 284 L600 272 L634 284 L647 302 L632 330 L600 344 L568 330Z" fill="#c2b49b" stroke="#100e13" stroke-width="8"/>
+<path d="M570 310 L585 305 L580 319Z M630 310 L615 305 L620 319Z" fill="#f14b32"/>
+<path d="M587 326 L600 333 L613 326 L608 340 L592 340Z" fill="#171318"/>
+<g fill="#71804c"><path d="M111 72 l-16 -12 6 24 -18 -6 17 19 15 -13Z"/><path d="M1080 72 l16 -12 -6 24 18 -6 -17 19 -15 -13Z"/></g>
+</svg>
