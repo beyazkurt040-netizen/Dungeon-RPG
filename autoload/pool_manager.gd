@@ -24,7 +24,7 @@ func acquire(scene: PackedScene, parent: Node) -> Node:
 		push_error("PoolManager.acquire requires a PackedScene and parent.")
 		return null
 	var key := _key(scene)
-	var bucket: Array[Node] = _available.get(key, [])
+	var bucket: Array[Node] = _get_bucket(key)
 	var instance: Node
 	if not bucket.is_empty():
 		instance = bucket.pop_back()
@@ -50,7 +50,7 @@ func release(instance: Node) -> void:
 		instance.on_pool_released()
 	instance.hide()
 	instance.reparent(self)
-	var bucket: Array[Node] = _available.get(key, [])
+	var bucket: Array[Node] = _get_bucket(key)
 	if bucket.size() >= max_pool_size:
 		instance.queue_free()
 	else:
