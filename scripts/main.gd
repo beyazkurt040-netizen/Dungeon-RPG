@@ -492,6 +492,7 @@ func _update_enemies(delta: float) -> void:
 		var enemy_pos: Vector2 = enemy["pos"]
 		var offset := player_position - enemy_pos
 		var distance := offset.length()
+		var enemy_speed_multiplier := float(RankSystem.build_modifiers(rank_state).get("enemy_speed_mult", 1.0))
 		if bool(enemy["boss"]):
 			if boss_stagger_timer <= 0.0 and not was_telegraphing and float(enemy["attack_timer"]) <= 0.0 and distance <= 190.0:
 				var pattern: String = String(["ring_burst", "cross_lanes", "fractured_core"][clampi(boss_director.phase - 1, 0, 2)])
@@ -503,7 +504,7 @@ func _update_enemies(delta: float) -> void:
 			if distance > 48.0 and boss_stagger_timer <= 0.0 and not was_telegraphing and distance > 0.01:
 				var boss_ratio := float(enemy["hp"]) / float(enemy["max_hp"])
 				var chase_speed := float(enemy["speed"]) * (1.0 if boss_ratio > 0.55 else 1.45)
-				enemy_pos += offset.normalized() * chase_speed * delta
+				enemy_pos += offset.normalized() * chase_speed * enemy_speed_multiplier * delta
 		else:
 			var role := String(enemy.get("role", "bruiser"))
 			var ally_needs_support := _nearest_wounded_ally(enemy_pos) >= 0
@@ -511,15 +512,15 @@ func _update_enemies(delta: float) -> void:
 			match ai_state:
 				EnemyBrain.State.APPROACH:
 					if distance > 0.01:
-						enemy_pos += offset.normalized() * float(enemy["speed"]) * float(RankSystem.build_modifiers(rank_state).get("enemy_speed_mult", 1.0)) * delta
+						enemy_pos += offset.normalized() * float(enemy["speed"]) * enemy_speed_multiplier * delta
 				EnemyBrain.State.FLANK:
 					if distance > 0.01:
 						var tangent := Vector2(-offset.y, offset.x).normalized() * float(enemy.get("strafe_side", 1.0))
 						var radial := offset.normalized() * (0.65 if distance > 100.0 else -0.25)
-						enemy_pos += (tangent * 0.82 + radial).normalized() * float(enemy["speed"]) * delta
+						enemy_pos += (tangent * 0.82 + radial).normalized() * float(enemy["speed"]) * enemy_speed_multiplier * delta
 				EnemyBrain.State.AIM:
 					if distance < 112.0 and distance > 0.01:
-						enemy_pos -= offset.normalized() * float(enemy["speed"]) * 0.65 * delta
+						enemy_pos -= offset.normalized() * float(enemy["speed"]) * 0.65 * enemy_speed_multiplier * delta
 					if distance <= 255.0 and float(enemy["attack_timer"]) <= 0.0 and not was_telegraphing:
 						enemy["telegraph_timer"] = 0.72
 				EnemyBrain.State.SUPPORT:
@@ -535,10 +536,10 @@ func _update_enemies(delta: float) -> void:
 							enemy["attack_timer"] = 4.5
 							_spawn_hit_effect(ally["pos"], "+28", Color("#83c99a"))
 					elif distance > 0.01:
-						enemy_pos -= offset.normalized() * float(enemy["speed"]) * 0.7 * delta
+						enemy_pos -= offset.normalized() * float(enemy["speed"]) * 0.7 * enemy_speed_multiplier * delta
 				EnemyBrain.State.TELEGRAPH:
 					if distance > 0.01:
-						enemy_pos += offset.normalized() * float(enemy["speed"]) * 0.35 * delta
+						enemy_pos += offset.normalized() * float(enemy["speed"]) * 0.35 * enemy_speed_multiplier * delta
 					if not was_telegraphing and float(enemy["attack_timer"]) <= 0.0:
 						enemy["telegraph_timer"] = 0.85
 				EnemyBrain.State.ATTACK:
