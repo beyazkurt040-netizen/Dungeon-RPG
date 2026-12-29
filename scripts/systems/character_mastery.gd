@@ -12,7 +12,8 @@ static func normalize(raw: Variant) -> Dictionary:
 		"rooms": maxi(0, int(source.get("rooms", 0))),
 		"points": maxi(0, int(source.get("points", 0))),
 		"best_rank_index": clampi(int(source.get("best_rank_index", 0)), 0, 8),
-		"best_combo": maxi(0, int(source.get("best_combo", 0)))
+		"best_combo": maxi(0, int(source.get("best_combo", 0))),
+		"task_reward_claimed": bool(source.get("task_reward_claimed", false))
 	}
 	result["victories"] = mini(int(result["victories"]), int(result["runs"]))
 	return result
@@ -42,8 +43,44 @@ static func record_run(profile: Dictionary, character_id: int, rooms: int, kills
 	entry["best_rank_index"] = maxi(int(entry["best_rank_index"]), clampi(rank_index, 0, 8))
 	all[key] = entry
 	updated["character_mastery"] = all
-	return {"profile": updated, "earned": earned, "level": level_for_points(int(entry["points"])), "entry": entry}
+	var task := task_info(updated, character_id)
+	var task_reward := 0
+	if bool(task["complete"]) and not bool(entry["task_reward_claimed"]):
+		task_reward = int(task["reward"])
+		entry["points"] = int(entry["points"]) + task_reward
+		entry["task_reward_claimed"] = true
+		all[key] = entry
+		updated["character_mastery"] = all
+	return {"profile": updated, "earned": earned, "task_reward": task_reward, "level": level_for_points(int(entry["points"])), "entry": entry}
 
 static func get_character(profile: Dictionary, character_id: int) -> Dictionary:
 	var all: Dictionary = profile.get("character_mastery", {})
 	return normalize(all.get(str(clampi(character_id, 0, 4)), {}))
+
+static func task_info(profile: Dictionary, character_id: int) -> Dictionary:
+	var entry := get_character(profile, character_id)
+	var definitions := [
+		{"title":"Golge avcisi", "stat":"kills", "target":100, "reward":40},
+		{"title":"Nisan ustasi", "stat":"rooms", "target":50, "reward":40},
+		{"title":"Son savunma", "stat":"victories", "target":5, "reward":40},
+		{"title":"Kesintisiz yikim", "stat":"best_combo", "target":15, "reward":40},
+		{"title":"Ruh dokumacisi", "stat":"runs", "target":10, "reward":40}
+	]
+	var definition: Dictionary = definitions[clampi(character_id, 0, definitions.size() - 1)]
+	var current := int(entry.get(String(definition["stat"]), 0))
+	return {
+		"title": definition["title"],
+		"current": current,
+		"target": int(definition["target"]),
+		"reward": int(definition["reward"]),
+		"complete": current >= int(definition["target"]),
+		"claimed": bool(entry["task_reward_claimed"])
+	}
+
+static func progress_to_next(points: int) -> Dictionary:
+	var level := level_for_points(points)
+	if level >= LEVEL_THRESHOLDS.size() - 1:
+		return {"level": level, "current": points, "needed": points, "ratio": 1.0}
+	var start := int(LEVEL_THRESHOLDS[level])
+	var finish := int(LEVEL_THRESHOLDS[level + 1])
+	return {"level": level, "current": maxi(0, points - start), "needed": finish - start, "ratio": clampf(float(points - start) / float(finish - start), 0.0, 1.0)}
