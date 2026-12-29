@@ -590,7 +590,7 @@ func _spawn_room() -> void:
 		_add_enemy(Vector2(390, 250), 92 + danger * 12, 37.0, Color("#b58b4e"), false)
 		_add_enemy(Vector2(570, 310), 104 + danger * 14, 34.0, Color("#8f6b4f"), false)
 	elif room_type not in ["boss_prep", "corridor"]:
-		var count := clampi(2 + danger + room_number / 2, 2, 9)
+		var count := clampi(2 + danger + room_number / 2 + selected_difficulty, 2, 12)
 		for i in range(count):
 			var angle := TAU * float(i) / float(count)
 			var spawn_pos := Vector2(480, 285) + Vector2.RIGHT.rotated(angle) * (105.0 + float(i % 3) * 24.0)
