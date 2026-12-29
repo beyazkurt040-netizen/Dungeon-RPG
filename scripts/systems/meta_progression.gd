@@ -32,7 +32,7 @@ static func upgrade_cost(kind: String, level: int) -> int:
 static func reward_for_run(rooms: int, kills: int, won: bool) -> int:
 	var safe_rooms := clampi(rooms, 0, 10)
 	var safe_kills := clampi(kills, 0, 500)
-	return mini(250, safe_rooms * 4 + safe_kills / 5 + (40 if won else 0))
+	return mini(250, safe_rooms * 4 + int(safe_kills / 5) + (40 if won else 0))
 
 static func award_run(raw: Dictionary, rooms: int, kills: int, won: bool) -> Dictionary:
 	var data := normalize(raw)
