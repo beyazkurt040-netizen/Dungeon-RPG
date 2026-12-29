@@ -26,6 +26,7 @@ const RoomEventSystem = preload("res://scripts/systems/room_event_system.gd")
 const MetaProgression = preload("res://scripts/systems/meta_progression.gd")
 const CharacterMastery = preload("res://scripts/systems/character_mastery.gd")
 const SpecialVisuals = preload("res://scripts/systems/special_visuals.gd")
+const DUNGEON_LOGO: Texture2D = preload("res://assets/dungeon_logo.svg")
 
 const SFX_SAMPLE_RATE := 22050
 const DIALOGUE := [
@@ -1140,9 +1141,10 @@ func _draw_main_menu(size: Vector2) -> void:
 		var x := fposmod(float(i) * 137.0 + menu_time * 7.0, size.x)
 		draw_line(Vector2(x, 0), Vector2(x - 90, size.y), Color(0.30, 0.22, 0.20, 0.12), 2.0)
 	draw_rect(Rect2(0, size.y * 0.68, size.x, size.y * 0.32), Color("#1d191b"))
-	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.25), "DUNGEON", HORIZONTAL_ALIGNMENT_CENTER, size.x, 48, Color("#d7c39e"))
-	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.25 + 48), "RPG", HORIZONTAL_ALIGNMENT_CENTER, size.x, 38, Color("#a63d42"))
-	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.43), "UNUTULMUS MEZARIN LANETI", HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Color("#a99b8b"))
+	var logo_size := Vector2(minf(size.x * 0.76, 720.0), minf(size.y * 0.31, 170.0))
+	var logo_rect := Rect2(Vector2((size.x - logo_size.x) * 0.5, size.y * 0.12), logo_size)
+	draw_texture_rect(DUNGEON_LOGO, logo_rect, false)
+	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.47), "UNUTULMUS MEZARIN LANETI", HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Color("#d2b98f"))
 	_draw_ui_panel(Rect2(size.x * 0.30, size.y * 0.55, size.x * 0.40, 62), Color("#71343a"), Color("#d5a96c"), Color("#f0d5a2"))
 	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.55 + 39), "OYUNA BASLA", HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, Color("#fff0d7"))
 	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.80), "SES: " + ("ACIK" if audio_enabled else "KAPALI") + " - SES ICIN DOKUN", HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, Color("#c8b9a7"))
