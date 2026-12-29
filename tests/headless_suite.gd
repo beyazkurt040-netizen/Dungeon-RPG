@@ -78,6 +78,12 @@ func _test_character_matrix(failures: Array[String]) -> void:
 			if all_mutation_ids.has(mutation_id):
 				failures.append("Mutation pool collision: " + mutation_id)
 			all_mutation_ids[mutation_id] = true
+			var mutation_state := RankSystem.create_state(character_id)
+			mutation_state["mutations"] = [mutation_id]
+			var mutation_effects := RankSystem.build_modifiers(mutation_state)
+			var mutation_has_effect := float(mutation_effects.get("damage_mult", 1.0)) != 1.0 or float(mutation_effects.get("attack_speed_mult", 1.0)) != 1.0 or float(mutation_effects.get("incoming_damage_mult", 1.0)) != 1.0 or float(mutation_effects.get("special_mult", 1.0)) != 1.0 or float(mutation_effects.get("crit_bonus", 0.0)) != 0.0 or float(mutation_effects.get("crit_damage_bonus", 0.0)) != 0.0 or float(mutation_effects.get("heal_on_kill", 0.0)) != 0.0 or float(mutation_effects.get("enemy_speed_mult", 1.0)) != 1.0
+			if not mutation_has_effect:
+				failures.append("Mutation has no combat implementation: " + mutation_id)
 		var state := RankSystem.create_state(character_id)
 		var trial: Dictionary = profile.get("trial", {})
 		var trial_stats: Dictionary = {}
