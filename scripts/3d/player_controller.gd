@@ -19,6 +19,8 @@ signal died
 @export var hit_stop_duration: float = 0.045
 @export var camera_pivot: Node3D
 @export var attack_origin: Node3D
+@export var service_hub_path: NodePath
+@onready var service_hub: Node = get_node_or_null(service_hub_path)
 
 var health: float
 var _combo_index: int = 0
@@ -89,7 +91,11 @@ func try_attack() -> void:
 	for target in hits:
 		if target.has_method("take_damage"):
 			var damage := attack_damage * (1.0 + 0.15 * float(_combo_index - 1))
-			var applied: float = target.take_damage(damage, global_position)
+			var applied: float = 0.0
+			if is_instance_valid(service_hub) and service_hub.has_method("deal_damage"):
+				applied = service_hub.deal_damage(target, damage, global_position)
+			elif target.has_method("take_damage"):
+				applied = target.take_damage(damage, global_position)
 			hit_confirmed.emit(target, applied, false)
 			_start_hit_stop()
 	await get_tree().create_timer(0.16).timeout
