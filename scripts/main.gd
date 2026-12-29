@@ -116,6 +116,9 @@ func _ready() -> void:
 	game_state = "menu"
 	set_process(true)
 	set_process_input(true)
+	_load_audio_settings()
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.001, audio_volume)))
+	AudioServer.set_bus_mute(0, not audio_enabled)
 	# Keep the fallback visible until the first successful menu draw.
 	# If rendering fails, the player sees this diagnostic instead of a blank screen.
 	print("DUNGEON_BOOT: waiting for first successful draw")
@@ -131,7 +134,25 @@ func _initialize_audio_after_first_frame() -> void:
 	await get_tree().create_timer(0.8).timeout
 	_setup_audio()
 
+func _load_audio_settings() -> void:
+	var profile: Dictionary = SaveService.load_profile().get("profile", {})
+	var settings: Dictionary = profile.get("settings", {})
+	audio_volume = clampf(float(settings.get("audio_volume", 0.75)), 0.0, 1.0)
+	audio_enabled = bool(settings.get("audio_enabled", true))
+
+func _save_audio_settings() -> void:
+	var loaded := SaveService.load_profile()
+	var profile: Dictionary = loaded.get("profile", {})
+	var settings: Dictionary = profile.get("settings", {})
+	settings["audio_volume"] = audio_volume
+	settings["audio_enabled"] = audio_enabled
+	profile["settings"] = settings
+	if not SaveService.save_profile(profile):
+		push_warning("Audio settings could not be saved.")
+
 func _setup_audio() -> void:
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.001, audio_volume)))
+	AudioServer.set_bus_mute(0, not audio_enabled)
 	for kind in ["swing", "hit", "hurt", "dodge", "magic", "ambient"]:
 		var player := AudioStreamPlayer.new()
 		player.name = "SFX_" + kind
@@ -325,6 +346,7 @@ func _input(event: InputEvent) -> void:
 				elif p.y > size.y * 0.72:
 					audio_enabled = not audio_enabled
 					AudioServer.set_bus_mute(0, not audio_enabled)
+					_save_audio_settings()
 			elif game_state == "select":
 				if p.y > size.y * 0.10 and p.y < size.y * 0.20:
 					selected_difficulty = posmod(selected_difficulty + 1, DifficultySystem.LEVELS.size())
@@ -372,9 +394,11 @@ func _input(event: InputEvent) -> void:
 				else:
 					audio_volume = minf(1.0, audio_volume + 0.1)
 				AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.001, audio_volume)))
+				_save_audio_settings()
 			elif pause_point.y > pause_size.y * 0.82:
 				audio_enabled = not audio_enabled
 				AudioServer.set_bus_mute(0, not audio_enabled)
+				_save_audio_settings()
 			queue_redraw()
 		elif event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ENTER, KEY_SPACE]:
 			game_paused = false
