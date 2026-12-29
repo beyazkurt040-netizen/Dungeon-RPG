@@ -1,0 +1,118 @@
+extends CharacterBody3D
+class_name PlayerController3D
+
+signal health_changed(current: float, maximum: float)
+signal attack_started(combo_index: int)
+signal hit_confirmed(target: Node, damage: float, critical: bool)
+signal died
+
+@export var move_speed: float = 5.5
+@export var acceleration: float = 18.0
+@export var rotation_speed: float = 12.0
+@export var gravity: float = 18.0
+@export var max_health: float = 100.0
+@export var attack_damage: float = 18.0
+@export var attack_range: float = 2.2
+@export var attack_radius: float = 1.15
+@export var combo_reset_time: float = 0.85
+@export var hit_stop_scale: float = 0.08
+@export var hit_stop_duration: float = 0.045
+@export var camera_pivot: Node3D
+@export var attack_origin: Node3D
+
+var health: float
+var _combo_index: int = 0
+var _combo_timer: float = 0.0
+var _attack_cooldown: float = 0.0
+var _is_attacking: bool = false
+var _hit_stop_active: bool = false
+
+func _ready() -> void:
+	health = max_health
+	add_to_group("player")
+	health_changed.emit(health, max_health)
+
+func _physics_process(delta: float) -> void:
+	_combo_timer = maxf(0.0, _combo_timer - delta)
+	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
+	if _combo_timer <= 0.0:
+		_combo_index = 0
+	_move_camera_relative(delta)
+	if Input.is_action_just_pressed("attack"):
+		try_attack()
+	if not is_on_floor():
+		velocity.y -= gravity * delta
+	else:
+		velocity.y = minf(velocity.y, 0.0)
+	move_and_slide()
+
+func _move_camera_relative(delta: float) -> void:
+	var input_vector := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var basis := global_transform.basis
+	if is_instance_valid(camera_pivot):
+		basis = camera_pivot.global_transform.basis
+	var forward := -basis.z
+	var right := basis.x
+	forward.y = 0.0
+	right.y = 0.0
+	forward = forward.normalized()
+	right = right.normalized()
+	var direction := (right * input_vector.x + forward * -input_vector.y).normalized()
+	var target_velocity := direction * move_speed
+	velocity.x = move_toward(velocity.x, target_velocity.x, acceleration * delta)
+	velocity.z = move_toward(velocity.z, target_velocity.z, acceleration * delta)
+	if direction.length_squared() > 0.001:
+		var target_yaw := atan2(-direction.x, -direction.z)
+		rotation.y = lerp_angle(rotation.y, target_yaw, rotation_speed * delta)
+
+func try_attack() -> void:
+	if _attack_cooldown > 0.0 or _is_attacking:
+		return
+	_combo_index = (_combo_index % 3) + 1
+	_combo_timer = combo_reset_time
+	_attack_cooldown = 0.28
+	_is_attacking = true
+	attack_started.emit(_combo_index)
+	await get_tree().create_timer(0.12).timeout
+	var hits := _collect_attack_targets()
+	for target in hits:
+		if target.has_method("take_damage"):
+			var damage := attack_damage * (1.0 + 0.15 * float(_combo_index - 1))
+			var applied: float = target.take_damage(damage, global_position)
+			hit_confirmed.emit(target, applied, false)
+			_start_hit_stop()
+	await get_tree().create_timer(0.16).timeout
+	_is_attacking = false
+
+func _collect_attack_targets() -> Array[Node]:
+	var result: Array[Node] = []
+	var origin := global_position
+	if is_instance_valid(attack_origin):
+		origin = attack_origin.global_position
+	for node in get_tree().get_nodes_in_group("mobs"):
+		if not node is Node3D:
+			continue
+		var mob := node as Node3D
+		var offset := mob.global_position - origin
+		var flat := Vector3(offset.x, 0.0, offset.z)
+		if flat.length() <= attack_range and flat.normalized().dot(-global_transform.basis.z) > 0.15:
+			if flat.length() <= attack_radius or flat.length() <= attack_range:
+				result.append(node)
+	return result
+
+func _start_hit_stop() -> void:
+	if _hit_stop_active:
+		return
+	_hit_stop_active = true
+	var previous_scale := Engine.time_scale
+	Engine.time_scale = hit_stop_scale
+	await get_tree().create_timer(hit_stop_duration, true, false, true).timeout
+	Engine.time_scale = previous_scale
+	_hit_stop_active = false
+
+func receive_damage(amount: float) -> void:
+	health = clampf(health - maxf(amount, 0.0), 0.0, max_health)
+	health_changed.emit(health, max_health)
+	if health <= 0.0:
+		died.emit()
+		set_physics_process(false)
