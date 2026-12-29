@@ -24,6 +24,7 @@ const ChoiceLayout = preload("res://scripts/systems/choice_layout.gd")
 const DifficultySystem = preload("res://scripts/systems/difficulty_system.gd")
 const RoomEventSystem = preload("res://scripts/systems/room_event_system.gd")
 const MetaProgression = preload("res://scripts/systems/meta_progression.gd")
+const CharacterMastery = preload("res://scripts/systems/character_mastery.gd")
 
 const SFX_SAMPLE_RATE := 22050
 const DIALOGUE := [
@@ -964,6 +965,8 @@ func _save_run_result(won: bool) -> void:
 	mastery["best_combo"] = maxi(int(mastery.get("best_combo", 0)), run_ledger.best_combo)
 	mastery["highest_rank_index"] = maxi(int(mastery.get("highest_rank_index", 0)), int(rank_state.get("rank_index", 0)))
 	profile["mastery"] = mastery
+	var character_result := CharacterMastery.record_run(profile, selected_character, run_ledger.rooms_cleared, run_ledger.enemies_killed, won, run_ledger.best_combo, int(rank_state.get("rank_index", 0)))
+	profile = character_result["profile"]
 	profile["last_run"] = run_ledger.to_dictionary()
 	var meta_result := MetaProgression.award_run(profile.get("meta", {}), run_ledger.rooms_cleared, run_ledger.enemies_killed, won)
 	meta_profile = meta_result["data"]
