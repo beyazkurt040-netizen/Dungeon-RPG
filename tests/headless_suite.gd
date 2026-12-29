@@ -132,6 +132,23 @@ func _test_meta_progression(failures: Array[String]) -> void:
 	if bool(invalid.get("success", true)):
 		failures.append("Meta progression accepted an unknown upgrade")
 
+func _test_special_visual_profiles(failures: Array[String]) -> void:
+	var kinds: Dictionary = {}
+	for character_id in range(5):
+		var profile := SpecialVisuals.profile(character_id)
+		var kind := String(profile.get("kind", ""))
+		if kind.is_empty() or kinds.has(kind):
+			failures.append("Hero special visual profile is missing or duplicated: %d" % character_id)
+		kinds[kind] = true
+		var effect := SpecialVisuals.make_effect(character_id, Vector2(10, 20), Vector2.RIGHT, [Vector2(30, 40)])
+		if String(effect.get("kind", "")) != kind or effect.get("origin", Vector2.ZERO) != Vector2(10, 20):
+			failures.append("Hero special visual effect data was not initialized: %d" % character_id)
+		if absf(SpecialVisuals.progress(effect)) > 0.001:
+			failures.append("Hero special visual effect started at an invalid animation phase: %d" % character_id)
+		effect["life"] = 0.0
+		if absf(SpecialVisuals.progress(effect) - 1.0) > 0.001:
+			failures.append("Hero special visual effect did not finish its animation: %d" % character_id)
+
 func _test_character_mastery(failures: Array[String]) -> void:
 	var first := CharacterMastery.record_run({}, 0, 5, 10, false, 4, 2)
 	var profile: Dictionary = first["profile"]
