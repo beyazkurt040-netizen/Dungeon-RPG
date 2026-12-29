@@ -21,6 +21,7 @@ const SaveService = preload("res://scripts/systems/save_service.gd")
 const RunLedger = preload("res://scripts/systems/run_ledger.gd")
 const ObjectPool = preload("res://scripts/systems/object_pool.gd")
 const ChoiceLayout = preload("res://scripts/systems/choice_layout.gd")
+const DifficultySystem = preload("res://scripts/systems/difficulty_system.gd")
 
 const SFX_SAMPLE_RATE := 22050
 const DIALOGUE := [
@@ -78,6 +79,7 @@ var dialogue_active := false
 var dialogue_index := 0
 var game_state := "menu"
 var selected_character := 0
+var selected_difficulty := 1
 var room_reward_paid := false
 var reward_choice_active := false
 var special_cooldown := 0.0
@@ -210,6 +212,7 @@ func _advance_dialogue() -> void:
 func _start_game() -> void:
 	game_state = "game"
 	var data: Dictionary = character_data[selected_character]
+	var difficulty := DifficultySystem.profile(selected_difficulty)
 	progression = Progression.new()
 	rank_state = RankSystem.create_state(selected_character)
 	var run_seed := int(Time.get_unix_time_from_system())
@@ -289,7 +292,9 @@ func _input(event: InputEvent) -> void:
 					audio_enabled = not audio_enabled
 					AudioServer.set_bus_mute(0, not audio_enabled)
 			elif game_state == "select":
-				if p.y > size.y * 0.84:
+				if p.y > size.y * 0.10 and p.y < size.y * 0.20:
+					selected_difficulty = posmod(selected_difficulty + 1, DifficultySystem.LEVELS.size())
+				elif p.y > size.y * 0.84:
 					_start_game()
 				elif p.x < size.x * 0.22:
 					selected_character = (selected_character + character_data.size() - 1) % character_data.size()
@@ -308,6 +313,9 @@ func _input(event: InputEvent) -> void:
 				selected_character = (selected_character + character_data.size() - 1) % character_data.size()
 			elif game_state == "select" and event.keycode in [KEY_RIGHT, KEY_D]:
 				selected_character = (selected_character + 1) % character_data.size()
+			elif game_state == "select" and event.keycode in [KEY_UP, KEY_W, KEY_DOWN, KEY_S]:
+				var direction := 1 if event.keycode in [KEY_UP, KEY_W] else -1
+				selected_difficulty = posmod(selected_difficulty + direction, DifficultySystem.LEVELS.size())
 			queue_redraw()
 		return
 	if rank_choice_active:
@@ -460,7 +468,7 @@ func _spawn_room() -> void:
 	var danger := int(current_room_data.get("danger", 1))
 	if room_type == "boss":
 		boss_director = BossDirector.new()
-		boss_director.setup(1050)
+		boss_director.setup(DifficultySystem.scale_value(1050, float(DifficultySystem.profile(selected_difficulty).get("enemy_hp", 1.0)), 1))
 		boss_stagger_timer = 0.0
 		_add_enemy(Vector2(480, 175), 1050, 58.0, Color("#a63d42"), true)
 		_add_enemy(Vector2(340, 190), 210, 42.0, Color("#76505c"), false)
@@ -478,9 +486,12 @@ func _spawn_room() -> void:
 
 func _add_enemy(pos: Vector2, hp: int, speed: float, tint: Color, is_boss: bool) -> void:
 	var roles := ["bruiser", "flanker", "ranged", "support", "tank"]
+	var difficulty := DifficultySystem.profile(selected_difficulty)
+	var scaled_hp := DifficultySystem.scale_value(hp, float(difficulty.get("enemy_hp", 1.0)), 1)
+	var scaled_speed := speed * float(difficulty.get("enemy_speed", 1.0))
 	var role: String = "boss" if is_boss else String(roles[enemy_spawn_index % roles.size()])
 	enemy_spawn_index += 1
-	enemies.append({"pos": pos, "hp": hp, "max_hp": hp, "speed": speed, "tint": tint, "boss": is_boss, "role": role, "strafe_side": -1.0 if enemy_spawn_index % 2 == 0 else 1.0, "xp": 100 if is_boss else 20, "gold": 50 if is_boss else 5 + room_number * 2, "hit_timer": 0.0, "attack_timer": 0.0, "telegraph_timer": 0.0, "knockback": Vector2.ZERO})
+	enemies.append({"pos": pos, "hp": scaled_hp, "max_hp": scaled_hp, "speed": scaled_speed, "tint": tint, "boss": is_boss, "role": role, "strafe_side": -1.0 if enemy_spawn_index % 2 == 0 else 1.0, "xp": 100 if is_boss else 20, "gold": 50 if is_boss else 5 + room_number * 2, "hit_timer": 0.0, "attack_timer": 0.0, "telegraph_timer": 0.0, "knockback": Vector2.ZERO})
 
 func _update_enemies(delta: float) -> void:
 	for i in range(enemies.size() - 1, -1, -1):
@@ -582,7 +593,9 @@ func _apply_player_damage(raw_damage: int) -> void:
 		return
 	var mood_guard := 0.25 if current_mood == "HUZUNLU" else 0.0
 	var build := RankSystem.build_modifiers(rank_state)
-	var damage := maxi(1, int(round(float(raw_damage - defense) * (1.0 - mood_guard) * float(build.get("incoming_damage_mult", 1.0)))))
+	var difficulty := DifficultySystem.profile(selected_difficulty)
+	var scaled_raw_damage := DifficultySystem.scale_value(raw_damage, float(difficulty.get("incoming_damage", 1.0)), 1)
+	var damage := maxi(1, int(round(float(scaled_raw_damage - defense) * (1.0 - mood_guard) * float(build.get("incoming_damage_mult", 1.0)))))
 	player_hp = maxi(0, player_hp - damage)
 	if run_ledger != null:
 		run_ledger.record_damage_taken(damage)
@@ -765,8 +778,10 @@ func _grant_enemy_rewards(enemy: Dictionary) -> void:
 	total_kills += 1
 	if player_hp > int(progression.max_hp * 0.30):
 		_set_mood("MUTLU", 4.0)
-	var xp_reward := int(enemy.get("xp", 0))
-	var gold_reward := int(enemy.get("gold", 0))
+	var difficulty := DifficultySystem.profile(selected_difficulty)
+	var reward_multiplier := float(difficulty.get("rewards", 1.0))
+	var xp_reward := DifficultySystem.scale_value(int(enemy.get("xp", 0)), reward_multiplier, 1)
+	var gold_reward := DifficultySystem.scale_value(int(enemy.get("gold", 0)), reward_multiplier, 1)
 	if current_mood == "MUTLU":
 		gold_reward = int(round(float(gold_reward) * 1.25))
 	var levels_gained: int = progression.grant_rewards(xp_reward, gold_reward)
@@ -812,8 +827,10 @@ func _check_room_exit() -> void:
 		room_reward_paid = true
 		if run_ledger != null:
 			run_ledger.record_room()
-		var bonus_gold := 24 + room_number * 8
-		var bonus_xp := 35 + room_number * 14
+		var difficulty := DifficultySystem.profile(selected_difficulty)
+		var reward_multiplier := float(difficulty.get("rewards", 1.0))
+		var bonus_gold := DifficultySystem.scale_value(24 + room_number * 8, reward_multiplier, 1)
+		var bonus_xp := DifficultySystem.scale_value(35 + room_number * 14, reward_multiplier, 1)
 		progression.gold += bonus_gold
 		var gained: int = progression.grant_rewards(bonus_xp, 0)
 		var rank_result := RankSystem.grant_xp(rank_state, 45 + room_number * 5)
@@ -977,6 +994,8 @@ func _draw_character_select(size: Vector2) -> void:
 	PixelArt.draw_dungeon_floor(self, size, "combat", menu_time)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.025, 0.018, 0.03, 0.68))
 	draw_string(ThemeDB.fallback_font, Vector2(0, 42), "KAHRAMANINI SEC", HORIZONTAL_ALIGNMENT_CENTER, size.x, 27, Color("#e1c99f"))
+	var difficulty_name := String(DifficultySystem.profile(selected_difficulty).get("name", "NORMAL"))
+	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.17), "ZORLUK: %s  (DOKUN / YUKARI-ASAGI)" % difficulty_name, HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, Color("#d6b778"))
 	var data: Dictionary = character_data[selected_character]
 	var center := Vector2(size.x * 0.5, size.y * 0.40)
 	draw_circle(center, 76.0, Color(0.24, 0.19, 0.18, 0.8))
