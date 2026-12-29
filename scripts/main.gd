@@ -25,6 +25,7 @@ const DifficultySystem = preload("res://scripts/systems/difficulty_system.gd")
 const RoomEventSystem = preload("res://scripts/systems/room_event_system.gd")
 const MetaProgression = preload("res://scripts/systems/meta_progression.gd")
 const CharacterMastery = preload("res://scripts/systems/character_mastery.gd")
+const SpecialVisuals = preload("res://scripts/systems/special_visuals.gd")
 
 const SFX_SAMPLE_RATE := 22050
 const DIALOGUE := [
@@ -77,6 +78,7 @@ var animation_time := 0.0
 var attack_animation_timer := 0.0
 var moving := false
 var hit_effects: Array[Dictionary] = []
+var special_effects: Array[Dictionary] = []
 var sound_players: Dictionary = {}
 var dialogue_active := false
 var dialogue_index := 0
@@ -504,6 +506,10 @@ func _process(delta: float) -> void:
 			current_mood = "KARARLI"
 	attack_flash = maxf(0.0, attack_flash - delta)
 	attack_animation_timer = maxf(0.0, attack_animation_timer - delta)
+	for i in range(special_effects.size() - 1, -1, -1):
+		special_effects[i]["life"] = float(special_effects[i]["life"]) - delta
+		if float(special_effects[i]["life"]) <= 0.0:
+			special_effects.remove_at(i)
 	for i in range(hit_effects.size() - 1, -1, -1):
 		hit_effects[i]["life"] = float(hit_effects[i]["life"]) - delta
 		hit_effects[i]["pos"] = hit_effects[i]["pos"] + hit_effects[i]["velocity"] * delta
@@ -839,6 +845,10 @@ func _use_special() -> void:
 	special_cooldown = 8.0 / maxf(0.75, float(RankSystem.build_modifiers(rank_state).get("attack_speed_mult", 1.0)))
 	var build := RankSystem.build_modifiers(rank_state)
 	var special_multiplier := special_power_bonus * float(build.get("special_mult", 1.0))
+	var visual_targets: Array[Vector2] = []
+	for enemy in enemies:
+		visual_targets.append(enemy["pos"])
+	special_effects.append(SpecialVisuals.make_effect(selected_character, player_position, player_direction, visual_targets))
 	_play_sfx("magic")
 	match selected_character:
 		0:
@@ -1291,6 +1301,7 @@ func _draw() -> void:
 	PixelArt.draw_character(self, draw_position, selected_character, invulnerable_timer > 0.0, current_mood)
 	if attack_animation_timer > 0.0:
 		_draw_attack_animation(draw_position)
+	_draw_special_effects()
 	for effect in hit_effects:
 		var effect_pos: Vector2 = effect["pos"]
 		var life_ratio: float = clampf(float(effect["life"]) / float(effect["max_life"]), 0.0, 1.0)
@@ -1381,6 +1392,42 @@ func _draw() -> void:
 			if last_run_mastery_bonus > 0:
 				draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.5 + 114), "KARAKTER GOREVI TAMAMLANDI: +%d USTALIK" % last_run_mastery_bonus, HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, Color("#d5b778"))
 
+
+func _draw_special_effects() -> void:
+	for effect in special_effects:
+		var origin: Vector2 = effect["origin"]
+		var direction: Vector2 = effect["direction"]
+		var tint: Color = effect["color"]
+		var progress := SpecialVisuals.progress(effect)
+		var alpha := 1.0 - progress
+		var radius := float(effect["base_radius"])
+		match String(effect["kind"]):
+			"slash":
+				var center := origin + direction * (20.0 + progress * 30.0)
+				var side := Vector2(-direction.y, direction.x) * (radius * 0.52)
+				draw_line(center - side, center + side, Color(tint.r, tint.g, tint.b, alpha), 8.0 * alpha + 1.0)
+				draw_line(center - side * 0.72 + direction * 8.0, center + side * 0.72 + direction * 8.0, Color("#ffe0b2", alpha * 0.8), 2.0)
+			"volley":
+				var reach := radius * (0.45 + progress * 0.8)
+				for angle in [-0.22, 0.0, 0.22]:
+					var ray := direction.rotated(float(angle))
+					draw_line(origin + ray * 20.0, origin + ray * reach, Color(tint.r, tint.g, tint.b, alpha), 4.0 * alpha + 1.0)
+			"shield":
+				draw_arc(origin, 28.0 + progress * radius, -PI * 0.82, PI * 0.82, 36, Color(tint.r, tint.g, tint.b, alpha), 5.0 * alpha + 1.0)
+				draw_arc(origin, 20.0 + progress * radius * 0.72, -PI * 0.68, PI * 0.68, 32, Color("#d9fff0", alpha * 0.75), 2.0)
+			"shockwave":
+				var wave_radius := 16.0 + progress * radius
+				draw_arc(origin, wave_radius, 0.0, TAU, 48, Color(tint.r, tint.g, tint.b, alpha), 6.0 * alpha + 1.0)
+				draw_arc(origin, wave_radius * 0.78, 0.0, TAU, 40, Color("#ffe0b2", alpha * 0.7), 2.0)
+			"chain":
+				var targets: Array = effect.get("targets", [])
+				var previous := origin
+				var visible_count := mini(targets.size(), 4)
+				for index in range(visible_count):
+					var target: Vector2 = targets[index]
+					draw_line(previous, target, Color(tint.r, tint.g, tint.b, alpha), 4.0 * alpha + 1.0)
+					draw_circle(target, 5.0 + alpha * 3.0, Color("#e6d9ff", alpha))
+					previous = target
 
 func _draw_pause_menu(size: Vector2) -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.015, 0.012, 0.02, 0.86))
