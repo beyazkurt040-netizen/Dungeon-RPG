@@ -28,6 +28,14 @@ window/size/window_width_override=960
 window/size/window_height_override=540
 window/stretch/mode="canvas_items"
 
+[physics]
+3d/default_gravity=9.8
+3d/default_gravity_vector=Vector3(0, -1, 0)
+
+[navigation]
+3d/default_cell_size=0.25
+3d/default_edge_connection_margin=0.25
+
 [rendering]
 textures/vram_compression/import_etc2_astc=true
 renderer/rendering_method="forward_plus"
