@@ -146,10 +146,11 @@ func activate_skill(skill: SkillData) -> bool:
 	sp_changed.emit(sp, max_sp)
 	_skill_cooldowns[skill.id] = skill.cooldown
 	combat_state = CombatState.SKILL
+	var effect_node: Node3D
 	if skill.vfx_scene != null:
-		var effect := PoolManager.acquire(skill.vfx_scene, get_tree().current_scene)
-		if effect != null:
-			effect.global_position = global_position
+		effect_node = PoolManager.acquire(skill.vfx_scene, get_tree().current_scene) as Node3D
+		if is_instance_valid(effect_node):
+			effect_node.global_position = global_position
 	for target in _collect_attack_targets():
 		var target_3d := target as Node3D
 		if target_3d == null:
@@ -157,6 +158,8 @@ func activate_skill(skill: SkillData) -> bool:
 		var direction := (target_3d.global_position - global_position).normalized()
 		CombatService.apply_damage(self, target, attack_damage * skill.damage_mult, false, direction * skill.knockback_force, &"physical")
 	await get_tree().create_timer(0.25).timeout
+	if is_instance_valid(effect_node):
+		PoolManager.release(effect_node)
 	if combat_state == CombatState.SKILL:
 		combat_state = CombatState.IDLE
 	return true
