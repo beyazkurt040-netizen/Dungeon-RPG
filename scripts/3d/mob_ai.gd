@@ -86,7 +86,7 @@ func _update_ai(_delta: float) -> void:
 		velocity.z = move_toward(velocity.z, 0.0, move_speed)
 
 func _move_to(destination: Vector3) -> void:
-	if navigation_agent:
+	if navigation_agent and navigation_agent.get_navigation_map().is_valid():
 		navigation_agent.target_position = destination
 		if navigation_agent.is_navigation_finished():
 			return
