@@ -57,6 +57,14 @@ jobs:
             echo "Regression suite emitted a script error."
             exit 1
           fi
+      - name: Run 3D architecture contract suite
+        run: |
+          set -o pipefail
+          Godot_v4.4.1-stable_linux.x86_64 --headless --path . --script res://tests/3d_contract_suite.gd 2>&1 | tee artifacts/3d-contracts.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script|Assertion failed" artifacts/3d-contracts.log; then
+            echo "3D architecture contract suite failed."
+            exit 1
+          fi
       - name: Upload validation logs
         if: always()
         uses: actions/upload-artifact@v4
