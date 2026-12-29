@@ -3,8 +3,6 @@ name: Godot project check
 on:
   push:
     branches: [prototype/3d-mmorpg-foundation]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 jobs:
