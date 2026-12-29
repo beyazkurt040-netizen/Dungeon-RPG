@@ -14,21 +14,28 @@ func add_item(item_id: StringName, count: int = 1) -> bool:
 	if data == null:
 		push_error("InventoryService: unknown item_id '%s'." % item_id)
 		return false
-	if data.category == ItemData.Category.CONSUMABLE or data.category == ItemData.Category.MATERIAL:
+	var remaining := count
+	var stack_limit := maxi(data.max_stack, 1)
+	if stack_limit > 1:
 		for entry in items:
 			var instance := entry as ItemInstance
-			if instance != null and instance.data != null and instance.data.id == item_id and instance.data.max_stack > 1:
-				instance.stack_count = mini(instance.stack_count + count, instance.data.max_stack)
-				_emit_changed()
-				return true
-	if items.size() >= capacity:
-		get_node("/root/EventBus").inventory_full.emit(item_id, count)
-		return false
-	var instance := ItemInstance.new()
-	instance.data = data
-	instance.stack_count = mini(count, maxi(data.max_stack, 1))
-	items.append(instance)
+			if instance != null and instance.data != null and instance.data.id == item_id and instance.stack_count < stack_limit:
+				var moved := mini(remaining, stack_limit - instance.stack_count)
+				instance.stack_count += moved
+				remaining -= moved
+				if remaining <= 0:
+					_emit_changed()
+					return true
+	while remaining > 0 and items.size() < capacity:
+		var instance := ItemInstance.new()
+		instance.data = data
+		instance.stack_count = mini(remaining, stack_limit)
+		items.append(instance)
+		remaining -= instance.stack_count
 	_emit_changed()
+	if remaining > 0:
+		get_node("/root/EventBus").inventory_full.emit(item_id, remaining)
+		return false
 	return true
 
 func equip_item(slot: StringName, item_instance: Resource) -> bool:
