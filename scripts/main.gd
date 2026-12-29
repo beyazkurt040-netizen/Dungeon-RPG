@@ -23,6 +23,7 @@ const ObjectPool = preload("res://scripts/systems/object_pool.gd")
 const ChoiceLayout = preload("res://scripts/systems/choice_layout.gd")
 const DifficultySystem = preload("res://scripts/systems/difficulty_system.gd")
 const RoomEventSystem = preload("res://scripts/systems/room_event_system.gd")
+const MetaProgression = preload("res://scripts/systems/meta_progression.gd")
 
 const SFX_SAMPLE_RATE := 22050
 const DIALOGUE := [
@@ -82,6 +83,7 @@ var game_state := "menu"
 var selected_character := 0
 var selected_difficulty := 1
 var room_event = RoomEventSystem.new()
+var meta_profile: Dictionary = {}
 var room_reward_paid := false
 var reward_choice_active := false
 var special_cooldown := 0.0
@@ -213,6 +215,8 @@ func _advance_dialogue() -> void:
 
 func _start_game() -> void:
 	game_state = "game"
+	var saved_profile := SaveService.load_profile()
+	meta_profile = MetaProgression.normalize(saved_profile.get("profile", {}).get("meta", {}))
 	var data: Dictionary = character_data[selected_character]
 	progression = Progression.new()
 	rank_state = RankSystem.create_state(selected_character)
@@ -235,8 +239,8 @@ func _start_game() -> void:
 	path_choice_options.clear()
 	rank_choice_active = false
 	rank_choice_options.clear()
-	progression.max_hp = int(data["hp"])
-	progression.attack_damage = int(data["damage"])
+	progression.max_hp = int(data["hp"]) + MetaProgression.health_bonus(meta_profile)
+	progression.attack_damage = int(data["damage"]) + MetaProgression.damage_bonus(meta_profile)
 	player_hp = progression.max_hp
 	room_number = 1
 	game_over = false
@@ -248,6 +252,30 @@ func _start_game() -> void:
 	dialogue_active = true
 	dialogue_index = 0
 	_spawn_room()
+
+func _buy_meta_upgrade(kind: String) -> void:
+	var loaded := SaveService.load_profile()
+	var profile: Dictionary = loaded.get("profile", {})
+	var meta := MetaProgression.normalize(profile.get("meta", {}))
+	var result := MetaProgression.purchase(meta, kind)
+	if not bool(result.get("success", false)):
+		match String(result.get("reason", "")):
+			"max_level":
+				room_message = "KALICI GELISIM MAKSIMUM SEVIYEDE"
+			"insufficient_shards":
+				room_message = "YETERSIZ RUH PARCASI: %d GEREKLI" % int(result.get("cost", 0))
+			_:
+				room_message = "GELISIM SATIN ALINAMADI"
+		message_timer = 2.0
+		queue_redraw()
+		return
+	profile["meta"] = result["data"]
+	if SaveService.save_profile(profile):
+		room_message = "KALICI %s GELISTIRILDI" % ("CAN" if kind == "health" else "HASAR")
+	else:
+		room_message = "KAYIT HATASI: GELISIM UYGULANMADI"
+	message_timer = 2.0
+	queue_redraw()
 
 func _buy_upgrade(kind: String) -> void:
 	match kind:
@@ -297,6 +325,8 @@ func _input(event: InputEvent) -> void:
 					selected_difficulty = posmod(selected_difficulty + 1, DifficultySystem.LEVELS.size())
 				elif p.y > size.y * 0.84:
 					_start_game()
+				elif p.y > size.y * 0.75 and p.y < size.y * 0.84:
+					_buy_meta_upgrade("health" if p.x < size.x * 0.5 else "damage")
 				elif p.x < size.x * 0.22:
 					selected_character = (selected_character + character_data.size() - 1) % character_data.size()
 				elif p.x > size.x * 0.78:
@@ -934,7 +964,13 @@ func _save_run_result(won: bool) -> void:
 	mastery["highest_rank_index"] = maxi(int(mastery.get("highest_rank_index", 0)), int(rank_state.get("rank_index", 0)))
 	profile["mastery"] = mastery
 	profile["last_run"] = run_ledger.to_dictionary()
-	SaveService.save_profile(profile)
+	var meta_result := MetaProgression.award_run(profile.get("meta", {}), run_ledger.rooms_cleared, run_ledger.enemies_killed, won)
+	meta_profile = meta_result["data"]
+	profile["meta"] = meta_profile
+	if SaveService.save_profile(profile):
+		room_message = "KALICI ODUL: +%d RUH PARCASI" % int(meta_result["earned"])
+	else:
+		push_error("Meta progression profile save failed")
 
 func _open_dungeon_path_choice() -> void:
 	if current_room_id == "boss":
@@ -1044,6 +1080,12 @@ func _draw_character_select(size: Vector2) -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.60 + 26), String(data["role"]), HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, Color("#d1c2ae"))
 	draw_multiline_string(ThemeDB.fallback_font, Vector2(size.x * 0.15, size.y * 0.68), String(data["story"]), HORIZONTAL_ALIGNMENT_CENTER, size.x * 0.70, 18, 14, Color("#e0d6c8"))
 	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.80), "CAN %d   HASAR %d   HIZ %d" % [int(data["hp"]), int(data["damage"]), int(data["speed"])], HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, Color("#d6b778"))
+	var saved := SaveService.load_profile()
+	var meta := MetaProgression.normalize(saved.get("profile", {}).get("meta", {}))
+	var hp_cost := MetaProgression.upgrade_cost("health", int(meta["health_level"]))
+	var damage_cost := MetaProgression.upgrade_cost("damage", int(meta["damage_level"]))
+	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.845), "RUH %d | KALICI CAN +%d (Lv.%d / %d) | KALICI HASAR +%d (Lv.%d / %d)" % [int(meta["soul_shards"]), MetaProgression.health_bonus(meta), int(meta["health_level"]), hp_cost, MetaProgression.damage_bonus(meta), int(meta["damage_level"]), damage_cost], HORIZONTAL_ALIGNMENT_CENTER, size.x, 12, Color("#a8d2bd"))
+	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.865), "SOL: CAN GELISTIR | SAG: HASAR GELISTIR", HORIZONTAL_ALIGNMENT_CENTER, size.x, 11, Color("#d6b778"))
 	draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.08, size.y * 0.47), "<", HORIZONTAL_ALIGNMENT_CENTER, 40, 38, Color("#e2c68d"))
 	draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.88, size.y * 0.47), ">", HORIZONTAL_ALIGNMENT_CENTER, 40, 38, Color("#e2c68d"))
 	_draw_ui_panel(Rect2(size.x * 0.30, size.y * 0.87, size.x * 0.40, 48), Color("#71343a"), Color("#d5a96c"), Color("#f0d5a2"))
