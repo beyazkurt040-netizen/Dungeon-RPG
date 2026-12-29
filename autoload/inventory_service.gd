@@ -16,8 +16,9 @@ func add_item(item_id: StringName, count: int = 1) -> bool:
 		return false
 	if data.category == ItemData.Category.CONSUMABLE or data.category == ItemData.Category.MATERIAL:
 		for entry in items:
-			if entry is ItemInstance and entry.data.id == item_id and entry.data.max_stack > 1:
-				entry.stack_count = mini(entry.stack_count + count, entry.data.max_stack)
+			var instance := entry as ItemInstance
+			if instance != null and instance.data != null and instance.data.id == item_id and instance.data.max_stack > 1:
+				instance.stack_count = mini(instance.stack_count + count, instance.data.max_stack)
 				_emit_changed()
 				return true
 	if items.size() >= capacity:
