@@ -30,6 +30,7 @@ func acquire(scene: PackedScene, parent: Node) -> Node:
 		instance = bucket.pop_back()
 	else:
 		instance = scene.instantiate()
+		instance.set_meta("pool_scene_key", key)
 	if instance.get_parent() != parent:
 		instance.reparent(parent)
 	instance.show()
