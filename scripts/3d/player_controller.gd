@@ -92,7 +92,10 @@ func try_attack() -> void:
 	for target in hits:
 		if target.has_method("take_damage"):
 			var damage := attack_damage * (1.0 + 0.15 * float(_combo_index - 1))
-			var direction := (target.global_position - global_position).normalized()
+			var target_3d := target as Node3D
+			if target_3d == null:
+				continue
+			var direction := (target_3d.global_position - global_position).normalized()
 			var applied := CombatService.apply_damage(self, target, damage, false, direction * 3.5, &"physical")
 			hit_confirmed.emit(target, applied, false)
 			_start_hit_stop()
