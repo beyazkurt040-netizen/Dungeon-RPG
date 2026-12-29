@@ -5,6 +5,7 @@ class_name RoomVisuals
 # only ember/glow intensity changes with the animation clock.
 static func draw_room_details(target: CanvasItem, size: Vector2, room_type: String, clock: float) -> void:
 	var center := size * 0.5
+	_draw_perimeter_props(target, size, clock)
 	match room_type:
 		"cursed_ritual":
 			_draw_ritual(target, center, clock)
@@ -139,3 +140,30 @@ static func _draw_combat_debris(target: CanvasItem, size: Vector2, clock: float)
 		target.draw_rect(Rect2(Vector2(x, y), Vector2(chip * 1.8, chip)), Color("#9a8975", 0.22))
 	var pulse := 0.12 + 0.04 * sin(clock * 1.6)
 	target.draw_arc(Vector2(size.x * 0.5, size.y * 0.5), 142.0, 0.0, TAU, 56, Color(0.63, 0.25, 0.24, pulse), 1.5)
+
+
+# Reusable perimeter dressing: keeps the combat lane clear while making rooms feel hand-built.
+static func _draw_perimeter_props(target: CanvasItem, size: Vector2, clock: float) -> void:
+	var pulse := 0.5 + 0.5 * sin(clock * 2.0)
+	for side in [-1.0, 1.0]:
+		var x := size.x * (0.12 if side < 0.0 else 0.88)
+		var y := size.y * 0.76
+		# Broken crates with dark outlines, wooden slats and iron corner bands.
+		var crate := Rect2(Vector2(x - 17.0, y - 13.0), Vector2(34.0, 27.0))
+		target.draw_rect(crate.grow(3.0), Color("#111016", 0.72))
+		target.draw_rect(crate, Color("#493326"))
+		target.draw_rect(crate.grow(-4.0), Color("#795437"))
+		target.draw_line(crate.position + Vector2(3, 4), crate.end - Vector2(3, 4), Color("#b08352", 0.65), 2.0)
+		target.draw_line(crate.position + Vector2(3, crate.size.y - 4), crate.end - Vector2(3, crate.size.y - 4), Color("#2b211f"), 2.0)
+		target.draw_line(crate.position + Vector2(7, 0), crate.position + Vector2(7, crate.size.y), Color("#c09a67", 0.45), 2.0)
+		target.draw_line(crate.end - Vector2(7, 0), crate.end - Vector2(7, crate.size.y), Color("#c09a67", 0.45), 2.0)
+		# Small moss and rubble accents vary deterministically by side.
+		target.draw_circle(Vector2(x + side * 22.0, y + 12.0), 4.0, Color("#64724b", 0.42))
+		target.draw_circle(Vector2(x - side * 25.0, y + 17.0), 2.5, Color("#a18a73", 0.4))
+	# Wall-mounted iron sconces with animated warm cores.
+	for side in [-1.0, 1.0]:
+		var x := size.x * (0.12 if side < 0.0 else 0.88)
+		var y := size.y * 0.22
+		target.draw_rect(Rect2(x - 5.0, y + 5.0, 10.0, 18.0), Color("#30252a"))
+		target.draw_circle(Vector2(x, y), 13.0 + pulse * 2.0, Color(0.92, 0.38, 0.12, 0.045))
+		target.draw_circle(Vector2(x, y - 2.0), 3.0 + pulse, Color("#ffd18a", 0.75))
