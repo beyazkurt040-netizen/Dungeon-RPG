@@ -963,10 +963,8 @@ func _choose_dungeon_path(choice: int) -> void:
 		dungeon_keys.append("ritual_key")
 		room_message = "RITUAL ANAHTARI BULUNDU"
 	if String(selected_room.get("type", "")) == "treasure":
-		for relic_id in ["echo_step", "glass_fang", "golden_heart"]:
-			if not (relic_id in owned_relics):
-				owned_relics.append(relic_id)
 		light_economy.add_fuel(25.0)
+		room_message = "HAZINE ODASI: MUHAFIZLARI YEN, SANDIGI AC"
 	if String(selected_room.get("type", "")) == "cursed_ritual" and not ("black_bargain" in owned_curses):
 		owned_curses.append("black_bargain")
 		light_economy.base_radius *= 0.75
