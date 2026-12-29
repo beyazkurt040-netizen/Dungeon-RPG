@@ -16,7 +16,7 @@ func _ready() -> void:
 
 # Returns a result dictionary; item data is expected to expose upgrade_level.
 func attempt_upgrade(item: Resource, protect_item: bool = false) -> Dictionary:
-	if item == null or not ("upgrade_level" in item):
+	if item == null or not _has_property(item, "upgrade_level"):
 		return {"ok": false, "outcome": "invalid_item"}
 	var old_level := int(item.get("upgrade_level"))
 	if old_level >= 9:
@@ -40,6 +40,12 @@ func attempt_upgrade(item: Resource, protect_item: bool = false) -> Dictionary:
 	_apply_level_shader(item, new_level)
 	upgrade_resolved.emit(item, old_level, new_level, outcome)
 	return {"ok": true, "outcome": outcome, "old_level": old_level, "new_level": new_level}
+
+func _has_property(object: Object, property_name: String) -> bool:
+	for property_info in object.get_property_list():
+		if String(property_info.name) == property_name:
+			return true
+	return false
 
 func _apply_level_shader(item: Resource, level: int) -> void:
 	var target := get_node_or_null(upgrade_material_path) as MeshInstance3D
