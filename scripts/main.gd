@@ -82,6 +82,7 @@ var room_reward_paid := false
 var reward_choice_active := false
 var special_cooldown := 0.0
 var special_power_bonus := 1.0
+var attack_sequence := 0
 var defense := 0
 var total_kills := 0
 var menu_time := 0.0
@@ -225,6 +226,7 @@ func _start_game() -> void:
 	light_economy = LightEconomy.new()
 	next_attack_bonus = 0
 	special_power_bonus = 1.0
+	attack_sequence = 0
 	path_choice_active = false
 	path_choice_options.clear()
 	rank_choice_active = false
@@ -422,7 +424,8 @@ func _process(delta: float) -> void:
 		player_direction = movement.normalized()
 		var base_speed := float(character_data[selected_character]["speed"])
 		var mood_speed := 1.15 if current_mood == "MUTLU" else 1.0
-		var speed := base_speed * mood_speed * (2.25 if dodge_timer > 0.0 else 1.0)
+		var build := RankSystem.build_modifiers(rank_state)
+		var speed := base_speed * mood_speed * float(build.get("move_speed_mult", 1.0)) * (2.25 if dodge_timer > 0.0 else 1.0)
 		player_position += player_direction * speed * delta
 
 	var bounds := get_viewport_rect().size
@@ -508,7 +511,7 @@ func _update_enemies(delta: float) -> void:
 			match ai_state:
 				EnemyBrain.State.APPROACH:
 					if distance > 0.01:
-						enemy_pos += offset.normalized() * float(enemy["speed"]) * delta
+						enemy_pos += offset.normalized() * float(enemy["speed"]) * float(RankSystem.build_modifiers(rank_state).get("enemy_speed_mult", 1.0)) * delta
 				EnemyBrain.State.FLANK:
 					if distance > 0.01:
 						var tangent := Vector2(-offset.y, offset.x).normalized() * float(enemy.get("strafe_side", 1.0))
@@ -540,7 +543,7 @@ func _update_enemies(delta: float) -> void:
 						enemy["telegraph_timer"] = 0.85
 				EnemyBrain.State.ATTACK:
 					if distance > 0.01:
-						enemy_pos += offset.normalized() * float(enemy["speed"]) * delta
+						enemy_pos += offset.normalized() * float(enemy["speed"]) * float(RankSystem.build_modifiers(rank_state).get("enemy_speed_mult", 1.0)) * delta
 			if was_telegraphing and float(enemy["telegraph_timer"]) <= 0.0:
 				if role == "ranged":
 					if distance <= 285.0:
@@ -577,7 +580,8 @@ func _apply_player_damage(raw_damage: int) -> void:
 	if invulnerable_timer > 0.0:
 		return
 	var mood_guard := 0.25 if current_mood == "HUZUNLU" else 0.0
-	var damage := maxi(1, int(round(float(raw_damage - defense) * (1.0 - mood_guard))))
+	var build := RankSystem.build_modifiers(rank_state)
+	var damage := maxi(1, int(round(float(raw_damage - defense) * (1.0 - mood_guard) * float(build.get("incoming_damage_mult", 1.0)))))
 	player_hp = maxi(0, player_hp - damage)
 	if run_ledger != null:
 		run_ledger.record_damage_taken(damage)
@@ -633,6 +637,11 @@ func _damage_enemy(index: int, amount: int, force: float) -> void:
 	if int(enemy["hp"]) <= 0:
 		run_ledger.record_kill()
 		_grant_enemy_rewards(enemy)
+		var kill_build := RankSystem.build_modifiers(rank_state)
+		var kill_heal := int(round(float(progression.max_hp) * float(kill_build.get("heal_on_kill", 0.0))))
+		if kill_heal > 0:
+			player_hp = mini(progression.max_hp, player_hp + kill_heal)
+			_spawn_hit_effect(player_position, "+%d" % kill_heal, Color("#83c99a"))
 		enemies.remove_at(index)
 	else:
 		enemies[index] = enemy
@@ -644,8 +653,10 @@ func _try_attack() -> void:
 	if game_over or victory or reward_choice_active or rank_choice_active:
 		return
 	var data: Dictionary = character_data[selected_character]
+	var build := RankSystem.build_modifiers(rank_state)
 	var combat_profile := MoodEngine.combat_profile(selected_character, current_mood, int(rank_state.get("rank_index", 0)))
-	attack_cooldown = ATTACK_COOLDOWN * (0.72 if selected_character == 1 else 1.0) / maxf(0.5, float(combat_profile.get("animation_speed", 1.0)))
+	attack_cooldown = ATTACK_COOLDOWN * (0.72 if selected_character == 1 else 1.0) / maxf(0.5, float(combat_profile.get("animation_speed", 1.0)) * float(build.get("attack_speed_mult", 1.0)))
+	attack_sequence += 1
 	attack_flash = 0.22
 	attack_animation_timer = 0.22
 	_play_sfx("swing")
@@ -655,7 +666,7 @@ func _try_attack() -> void:
 		var distance := offset.length()
 		var in_front := distance > 0.01 and player_direction.dot(offset / distance) >= 0.35
 		var reach := 82.0
-		var damage: int = int(round(float(progression.attack_damage) * (1.0 + float(rank_state.get("rank_index", 0)) * 0.025)))
+		var damage: int = int(round(float(progression.attack_damage) * (1.0 + float(rank_state.get("rank_index", 0)) * 0.025) * float(build.get("damage_mult", 1.0))))
 		if current_mood == "OFKELI":
 			damage = int(round(float(damage) * 1.25))
 		match selected_character:
@@ -674,8 +685,11 @@ func _try_attack() -> void:
 		if distance <= reach and in_front:
 			var final_damage := damage + next_attack_bonus
 			next_attack_bonus = 0
-			if randf() < 0.10 + float(rank_state.get("rank_index", 0)) * 0.005:
-				final_damage = int(round(float(final_damage) * 1.55)) + _fire_relic_event("on_crit")
+			var crit_chance := clampf(0.10 + float(rank_state.get("rank_index", 0)) * 0.005 + float(build.get("crit_bonus", 0.0)), 0.0, 0.75)
+			if selected_character == 1 and not moving and "still_focus" in rank_state.get("mutations", []):
+				crit_chance = minf(0.75, crit_chance + 0.08)
+			if randf() < crit_chance:
+				final_damage = int(round(float(final_damage) * (1.55 + float(build.get("crit_damage_bonus", 0.0))))) + _fire_relic_event("on_crit")
 				_spawn_hit_effect(enemy["pos"], "KRITIK", Color("#ffe36e"))
 			_damage_enemy(i, final_damage, 180.0 if selected_character == 3 else 110.0)
 	if selected_character == 2:
@@ -687,7 +701,9 @@ func _try_attack() -> void:
 func _use_special() -> void:
 	if special_cooldown > 0.0 or game_over or victory or reward_choice_active or rank_choice_active:
 		return
-	special_cooldown = 8.0
+	special_cooldown = 8.0 / maxf(0.75, float(RankSystem.build_modifiers(rank_state).get("attack_speed_mult", 1.0)))
+	var build := RankSystem.build_modifiers(rank_state)
+	var special_multiplier := special_power_bonus * float(build.get("special_mult", 1.0))
 	_play_sfx("magic")
 	match selected_character:
 		0:
@@ -700,14 +716,14 @@ func _use_special() -> void:
 					target_index = i
 			if target_index >= 0:
 				player_position = enemies[target_index]["pos"] - player_direction * 28.0
-				_damage_enemy(target_index, int(progression.attack_damage * 2.1 * special_power_bonus), 260.0)
+				_damage_enemy(target_index, int(progression.attack_damage * 2.1 * special_multiplier), 260.0)
 			room_message = "KIZIL GOLGE: ARKA KESIK"
 		1:
 			var volley_hits := 0
 			for i in range(enemies.size() - 1, -1, -1):
 				var offset: Vector2 = enemies[i]["pos"] - player_position
 				if volley_hits < 3 and offset.length() < 285.0 and player_direction.dot(offset.normalized()) > 0.25:
-					_damage_enemy(i, int(progression.attack_damage * 1.45 * special_power_bonus), 180.0)
+					_damage_enemy(i, int(progression.attack_damage * 1.45 * special_multiplier), 180.0)
 					volley_hits += 1
 			room_message = "PRIZMA: UC ATIŞLIK YAYLIM"
 		2:
@@ -715,18 +731,18 @@ func _use_special() -> void:
 			player_hp = mini(progression.max_hp, player_hp + 12)
 			for i in range(enemies.size() - 1, -1, -1):
 				if enemies[i]["pos"].distance_to(player_position) < 112.0:
-					_damage_enemy(i, int(progression.attack_damage * 1.25 * special_power_bonus), 220.0)
+					_damage_enemy(i, int(progression.attack_damage * 1.25 * special_multiplier), 220.0)
 			room_message = "KINETIK SIPER: KARSI SARSINTI"
 		3:
 			for i in range(enemies.size() - 1, -1, -1):
 				if enemies[i]["pos"].distance_to(player_position) < 175.0:
-					_damage_enemy(i, int(progression.attack_damage * 2.4 * special_power_bonus), 420.0)
+					_damage_enemy(i, int(progression.attack_damage * 2.4 * special_multiplier), 420.0)
 			room_message = "TITAN DARBE: YER SARSINTISI"
 		4:
 			var chain_hits := 0
 			for i in range(enemies.size() - 1, -1, -1):
 				if chain_hits < 4 and enemies[i]["pos"].distance_to(player_position) < 245.0:
-					_damage_enemy(i, int(progression.attack_damage * 1.75 * special_power_bonus), 190.0)
+					_damage_enemy(i, int(progression.attack_damage * 1.75 * special_multiplier), 190.0)
 					chain_hits += 1
 			room_message = "HIPER REZONANS: ZINCIR REAKSIYONU"
 	message_timer = 2.0
