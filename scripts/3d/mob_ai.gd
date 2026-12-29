@@ -114,8 +114,8 @@ func _spawn_loot() -> void:
 	if pickup == null:
 		return
 	pickup.set("item_id", loot_id)
-	pickup.global_position = global_position + Vector3(0.0, 0.35, 0.0)
 	get_tree().current_scene.add_child(pickup)
+	pickup.global_position = global_position + Vector3(0.0, 0.35, 0.0)
 
 func _face(point: Vector3) -> void:
 	var direction := point - global_position
