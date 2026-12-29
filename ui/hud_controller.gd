@@ -13,10 +13,9 @@ class_name HUDController3D
 func _ready() -> void:
 	if is_instance_valid(_player) and _player.has_signal("health_changed"):
 		_player.health_changed.connect(_on_health_changed)
-	if is_instance_valid(_player) and _player.has_method("get"):
-		var current_health: float = _player.get("health")
-		var maximum_health: float = _player.get("max_health")
-		_on_health_changed(current_health, maximum_health)
+	var controller := _player as PlayerController3D
+	if controller != null:
+		_on_health_changed(controller.health, controller.max_health)
 
 func _on_health_changed(current: float, maximum: float) -> void:
 	if is_instance_valid(_hp_bar):
