@@ -77,6 +77,36 @@ static func task_info(profile: Dictionary, character_id: int) -> Dictionary:
 		"claimed": bool(entry["task_reward_claimed"])
 	}
 
+static func title_info(character_id: int, level: int) -> Dictionary:
+	var titles := [
+		["Golgesiz", "Kan Avcisi", "Gece Celladi"],
+		["Gezgin Nisan", "Firtina Nisancisi", "Ufuk Hakimi"],
+		["Tas Cekirdek", "Siper Ustasi", "Son Kale"],
+		["Zincir Kirici", "Savascilarin Kabusu", "Yikim Efsanesi"],
+		["Cirilti", "Ruh Dokumacisi", "Kadim Rezonans"]
+	]
+	var milestones := [3, 6, 9]
+	var character_titles: Array = titles[clampi(character_id, 0, titles.size() - 1)]
+	var unlocked := 0
+	for index in range(milestones.size()):
+		if level >= int(milestones[index]):
+			unlocked = index + 1
+	var current_title := "Acemi"
+	if unlocked > 0:
+		current_title = String(character_titles[unlocked - 1])
+	var next_level := 0
+	var next_title := "Maksimum"
+	if unlocked < milestones.size():
+		next_level = int(milestones[unlocked])
+		next_title = String(character_titles[unlocked])
+	return {
+		"title": current_title,
+		"unlocked_count": unlocked,
+		"next_level": next_level,
+		"next_title": next_title,
+		"maxed": unlocked == milestones.size()
+	}
+
 static func progress_to_next(points: int) -> Dictionary:
 	var level := level_for_points(points)
 	if level >= LEVEL_THRESHOLDS.size() - 1:
