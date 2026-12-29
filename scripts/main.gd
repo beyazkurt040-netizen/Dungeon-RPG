@@ -481,7 +481,10 @@ func _spawn_room() -> void:
 		_add_enemy(Vector2(340, 190), 210, 42.0, Color("#76505c"), false)
 		_add_enemy(Vector2(620, 190), 210, 42.0, Color("#76505c"), false)
 		_add_enemy(Vector2(480, 340), 260, 36.0, Color("#76505c"), false)
-	elif room_type not in ["treasure", "boss_prep", "corridor"]:
+	elif room_type == "treasure":
+		_add_enemy(Vector2(390, 250), 92 + danger * 12, 37.0, Color("#b58b4e"), false)
+		_add_enemy(Vector2(570, 310), 104 + danger * 14, 34.0, Color("#8f6b4f"), false)
+	elif room_type not in ["boss_prep", "corridor"]:
 		var count := clampi(2 + danger + room_number / 2, 2, 9)
 		for i in range(count):
 			var angle := TAU * float(i) / float(count)
@@ -864,8 +867,25 @@ func _check_room_exit() -> void:
 		reward_choice_active = true
 		room_message = "ODA TEMIZLENDI: +%d XP  +%d ALTIN" % [bonus_xp, bonus_gold]
 		message_timer = 3.0
+		if String(current_room_data.get("type", "")) == "treasure":
+			_grant_treasure_cache()
 	if enemies.is_empty() and not reward_choice_active and not path_choice_active and player_position.y < 66.0:
 		_open_dungeon_path_choice()
+
+func _grant_treasure_cache() -> void:
+	var cache_gold := 70 + room_number * 6
+	progression.gold += cache_gold
+	var available := RelicEngine.available_relics(owned_relics)
+	if not available.is_empty():
+		var seed_value := int(run_ledger.seed_value) if run_ledger != null else room_number
+		var selected_relic := available[posmod(seed_value + room_number, available.size())]
+		owned_relics.append(selected_relic)
+		room_message = "HAZINE ACILDI: +%d ALTIN  |  KALINTI: %s" % [cache_gold, selected_relic.to_upper()]
+	else:
+		room_message = "HAZINE ACILDI: +%d ALTIN" % (cache_gold + 80)
+		progression.gold += 80
+	message_timer = 3.2
+	queue_redraw()
 
 func _fire_relic_event(trigger: String) -> int:
 	var bonus_damage := 0
