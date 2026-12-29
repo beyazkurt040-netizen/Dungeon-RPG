@@ -261,6 +261,9 @@ func _test_runtime_systems(failures: Array[String]) -> void:
 	if not bool(phase_three.get("stagger_ready", false)) or not boss.consume_stagger():
 		failures.append("Boss stagger window failed")
 
+	var available_relics := RelicEngine.available_relics(["echo_step", "glass_fang"])
+	if available_relics.has("echo_step") or available_relics.has("glass_fang") or available_relics.size() != RelicEngine.RELICS.size() - 2:
+		failures.append("Treasure cache offered an owned or missing relic")
 	var relic_events := RelicEngine.resolve("on_dodge", ["echo_step"], ["black_bargain"])
 	if relic_events.size() != 1 or String(relic_events[0].get("effect", "")) != "shockwave":
 		failures.append("Relic trigger resolution failed")
