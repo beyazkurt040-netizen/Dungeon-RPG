@@ -99,10 +99,23 @@ func _test_character_matrix(failures: Array[String]) -> void:
 		if unique_ids.size() != ids.size():
 			failures.append("Duplicate mutation choice: %s" % profile.get("id", "unknown"))
 		var branch_id := String(profile["branches"][0]["id"])
+		for branch in profile.get("branches", []):
+			var branch_state := RankSystem.create_state(character_id)
+			if not RankSystem.choose_branch(branch_state, String(branch.get("id", ""))):
+				failures.append("Branch selection rejected valid branch: %s" % branch.get("id", "unknown"))
+				continue
+			var branch_modifiers := RankSystem.build_modifiers(branch_state)
+			var branch_changed := float(branch_modifiers.get("damage_mult", 1.0)) != 1.0 or float(branch_modifiers.get("attack_speed_mult", 1.0)) != 1.0 or float(branch_modifiers.get("incoming_damage_mult", 1.0)) != 1.0 or float(branch_modifiers.get("special_mult", 1.0)) != 1.0 or float(branch_modifiers.get("crit_bonus", 0.0)) != 0.0
+			if not branch_changed:
+				failures.append("Selected branch has no combat effect: %s" % branch.get("id", "unknown"))
 		if not RankSystem.choose_branch(state, branch_id):
 			failures.append("Character branch selection failed: %s" % profile.get("id", "unknown"))
 		if not RankSystem.choose_mutation(state, String(choices[0]["id"]), choices):
 			failures.append("Mutation selection failed: %s" % profile.get("id", "unknown"))
+		var mutation_modifiers := RankSystem.build_modifiers(state)
+		var mutation_changed := float(mutation_modifiers.get("damage_mult", 1.0)) != 1.0 or float(mutation_modifiers.get("attack_speed_mult", 1.0)) != 1.0 or float(mutation_modifiers.get("incoming_damage_mult", 1.0)) != 1.0 or float(mutation_modifiers.get("special_mult", 1.0)) != 1.0 or float(mutation_modifiers.get("crit_bonus", 0.0)) != 0.0 or float(mutation_modifiers.get("crit_damage_bonus", 0.0)) != 0.0 or float(mutation_modifiers.get("heal_on_kill", 0.0)) != 0.0 or float(mutation_modifiers.get("enemy_speed_mult", 1.0)) != 1.0
+		if not mutation_changed:
+			failures.append("Selected mutation has no combat effect: %s" % choices[0].get("id", "unknown"))
 		var next_choices := RankSystem.get_rank_choices(state, "KARARLI", character_id * 7919 + 97)
 		for next_choice in next_choices:
 			if String(next_choice.get("id", "")) == String(choices[0].get("id", "")):
