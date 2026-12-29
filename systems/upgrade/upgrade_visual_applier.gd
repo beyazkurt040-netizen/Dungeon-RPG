@@ -12,7 +12,7 @@ static func apply_to_mesh(mesh_instance: MeshInstance3D, level: int) -> bool:
 			continue
 		var has_upgrade_uniform := false
 		for uniform_info in material.shader.get_shader_uniform_list():
-			if String(uniform_info.get("name", "")) == "upgrade_level":
+			if str(uniform_info.get("name", "")) == "upgrade_level":
 				has_upgrade_uniform = true
 				break
 		if not has_upgrade_uniform:
