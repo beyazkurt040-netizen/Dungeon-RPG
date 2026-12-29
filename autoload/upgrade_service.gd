@@ -22,6 +22,7 @@ func try_upgrade(item_instance: Resource) -> Dictionary:
 		result = _result(true, false, item_instance.upgrade_level, "SUCCESS")
 	elif roll < success_rate + destroy_chance:
 		item_instance.is_destroyed = true
+		InventoryService.remove_item_instance(item_instance)
 		result = _result(false, true, old_level, "DESTROYED")
 	elif roll < success_rate + destroy_chance + downgrade_chance:
 		item_instance.upgrade_level = maxi(0, old_level - 1)
