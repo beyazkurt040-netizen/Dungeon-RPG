@@ -1092,7 +1092,9 @@ func _draw_character_select(size: Vector2) -> void:
 	var character_progress := CharacterMastery.get_character(saved_data, selected_character)
 	var mastery_progress := CharacterMastery.progress_to_next(int(character_progress["points"]))
 	var task := CharacterMastery.task_info(saved_data, selected_character)
-	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.785), "USTALIK %d  |  %d / %d PUAN" % [int(mastery_progress["level"]), int(mastery_progress["current"]), int(mastery_progress["needed"])], HORIZONTAL_ALIGNMENT_CENTER, size.x, 11, Color("#d8c49e"))
+	var mastery_title := CharacterMastery.title_info(selected_character, int(mastery_progress["level"]))
+	var mastery_label := "USTALIK %d - %s  |  %d / %d" % [int(mastery_progress["level"]), String(mastery_title["title"]), int(mastery_progress["current"]), int(mastery_progress["needed"])]
+	draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.785), mastery_label, HORIZONTAL_ALIGNMENT_CENTER, size.x, 11, Color("#d8c49e"))
 	var mastery_bar := Rect2(size.x * 0.25, size.y * 0.792, size.x * 0.50, 4.0)
 	draw_rect(mastery_bar, Color("#302a28"))
 	draw_rect(Rect2(mastery_bar.position, Vector2(mastery_bar.size.x * float(mastery_progress["ratio"]), mastery_bar.size.y)), Color("#b58a52"))
