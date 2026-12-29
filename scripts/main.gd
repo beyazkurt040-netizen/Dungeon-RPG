@@ -212,7 +212,6 @@ func _advance_dialogue() -> void:
 func _start_game() -> void:
 	game_state = "game"
 	var data: Dictionary = character_data[selected_character]
-	var difficulty := DifficultySystem.profile(selected_difficulty)
 	progression = Progression.new()
 	rank_state = RankSystem.create_state(selected_character)
 	var run_seed := int(Time.get_unix_time_from_system())
