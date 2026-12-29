@@ -22,6 +22,7 @@ const RunLedger = preload("res://scripts/systems/run_ledger.gd")
 const ObjectPool = preload("res://scripts/systems/object_pool.gd")
 const ChoiceLayout = preload("res://scripts/systems/choice_layout.gd")
 const DifficultySystem = preload("res://scripts/systems/difficulty_system.gd")
+const RoomEventSystem = preload("res://scripts/systems/room_event_system.gd")
 
 const SFX_SAMPLE_RATE := 22050
 const DIALOGUE := [
@@ -80,6 +81,7 @@ var dialogue_index := 0
 var game_state := "menu"
 var selected_character := 0
 var selected_difficulty := 1
+var room_event = RoomEventSystem.new()
 var room_reward_paid := false
 var reward_choice_active := false
 var special_cooldown := 0.0
@@ -405,6 +407,9 @@ func _process(delta: float) -> void:
 	special_cooldown = maxf(0.0, special_cooldown - delta * (1.2 if current_mood == "KARARLI" else 1.0))
 	if mood_timer > 0.0:
 		mood_timer = maxf(0.0, mood_timer - delta)
+	var room_event_result := room_event.tick(delta)
+	if bool(room_event_result.get("failure_wave", false)):
+		_spawn_event_wave(3, "MUHUR BOZULDU: TAKVIYE DALGASI")
 		if mood_timer <= 0.0:
 			current_mood = "KARARLI"
 	attack_flash = maxf(0.0, attack_flash - delta)
@@ -465,6 +470,9 @@ func _spawn_room() -> void:
 		return
 	var room_type := String(current_room_data.get("type", "combat"))
 	var danger := int(current_room_data.get("danger", 1))
+	var room_rule := String(current_room_data.get("rule", "standard"))
+	var timed_rules: Dictionary = dungeon_graph.get("rules", {}).get("timed_seal", {})
+	room_event.begin(room_rule, float(timed_rules.get("duration", 22.0)))
 	if room_type == "boss":
 		boss_director = BossDirector.new()
 		boss_director.setup(DifficultySystem.scale_value(1050, float(DifficultySystem.profile(selected_difficulty).get("enemy_hp", 1.0)), 1))
@@ -482,6 +490,18 @@ func _spawn_room() -> void:
 	var biome_name := String(dungeon_graph.get("biome", "unknown")).to_upper()
 	room_message = "%s  |  %s" % [room_type.to_upper(), biome_name]
 	message_timer = 1.8
+
+func _spawn_event_wave(count: int, message: String) -> void:
+	for i in range(count):
+		var angle := TAU * float(i) / float(maxi(1, count)) + randf_range(-0.22, 0.22)
+		var spawn_pos := player_position + Vector2.RIGHT.rotated(angle) * 205.0
+		var bounds := get_viewport_rect().size
+		spawn_pos.x = clampf(spawn_pos.x, 48.0, bounds.x - 48.0)
+		spawn_pos.y = clampf(spawn_pos.y, 100.0, bounds.y - 70.0)
+		_add_enemy(spawn_pos, 66 + room_number * 8, 39.0 + room_number * 2.0, Color("#b56c55"), false)
+	room_message = message
+	message_timer = 2.4
+	queue_redraw()
 
 func _add_enemy(pos: Vector2, hp: int, speed: float, tint: Color, is_boss: bool) -> void:
 	var roles := ["bruiser", "flanker", "ranged", "support", "tank"]
@@ -656,6 +676,8 @@ func _damage_enemy(index: int, amount: int, force: float) -> void:
 			player_hp = mini(progression.max_hp, player_hp + kill_heal)
 			_spawn_hit_effect(player_position, "+%d" % kill_heal, Color("#83c99a"))
 		enemies.remove_at(index)
+		if room_event.on_enemy_defeated():
+			_spawn_event_wave(2, "PUSU! IKINCI DALGA GELIYOR")
 	else:
 		enemies[index] = enemy
 
@@ -823,6 +845,7 @@ func _try_dodge() -> void:
 
 func _check_room_exit() -> void:
 	if enemies.is_empty() and not room_reward_paid:
+		room_event.active = false
 		room_reward_paid = true
 		if run_ledger != null:
 			run_ledger.record_room()
@@ -1133,6 +1156,9 @@ func _draw() -> void:
 	var mood_color := Color("#e88a72") if current_mood == "OFKELI" else (Color("#e9d078") if current_mood == "MUTLU" else (Color("#83b5d0") if current_mood == "HUZUNLU" else Color("#c5c0b4")))
 	draw_string(ThemeDB.fallback_font, Vector2(20, 64), "RUH HALI: %s" % current_mood, HORIZONTAL_ALIGNMENT_LEFT, 240, 14, mood_color)
 	draw_string(ThemeDB.fallback_font, Vector2(20, 82), "ISIK %.0f%%  KALINTI %d  LANET %d" % [light_economy.fuel, owned_relics.size(), owned_curses.size()], HORIZONTAL_ALIGNMENT_LEFT, 300, 12, Color("#d7c38f"))
+	if room_event.is_timed() and room_event.active:
+		var seal_color := Color("#e66d68") if room_event.remaining <= 6.0 else Color("#e2c68d")
+		draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.5, 78), "MUHUR: %.1f sn" % room_event.remaining, HORIZONTAL_ALIGNMENT_CENTER, 180, 15, seal_color)
 	_draw_ui_panel(Rect2(size.x - 242, 10, 70, 42), Color("#3b4057"), Color("#8b9ac2"), Color("#dce4ff"))
 	_draw_ui_panel(Rect2(size.x - 164, 10, 70, 42), Color("#59402a"), Color("#b28a48"), Color("#f3dfbc"))
 	_draw_ui_panel(Rect2(size.x - 86, 10, 70, 42), Color("#394b43"), Color("#7fa18b"), Color("#e0e8d7"))
