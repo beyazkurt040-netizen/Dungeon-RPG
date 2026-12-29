@@ -2,6 +2,7 @@ extends CanvasLayer
 class_name DamagePopupPool3D
 
 @export var camera: Camera3D
+@export var player_path: NodePath
 @export var pool_size: int = 24
 @export var rise_speed: float = 42.0
 @export var lifetime: float = 0.75
@@ -10,12 +11,19 @@ var _available: Array[Label] = []
 var _active: Array[Dictionary] = []
 
 func _ready() -> void:
+	var player := get_node_or_null(player_path)
+	if is_instance_valid(player) and player.has_signal("hit_confirmed"):
+		player.hit_confirmed.connect(_on_player_hit_confirmed)
 	for index in range(maxi(pool_size, 1)):
 		var label := Label.new()
 		label.visible = false
 		label.add_theme_font_size_override("font_size", 22)
 		add_child(label)
 		_available.append(label)
+
+func _on_player_hit_confirmed(target: Node, amount: float, critical: bool) -> void:
+	if target is Node3D:
+		show_damage((target as Node3D).global_position + Vector3.UP, amount, critical)
 
 func show_damage(world_position: Vector3, amount: float, critical: bool = false) -> void:
 	if not is_instance_valid(camera) or _available.is_empty():
