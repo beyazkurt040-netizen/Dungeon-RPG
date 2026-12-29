@@ -14,28 +14,35 @@ func add_item(item_id: StringName, count: int = 1) -> bool:
 	if data == null:
 		push_error("InventoryService: unknown item_id '%s'." % item_id)
 		return false
-	var remaining := count
 	var stack_limit := maxi(data.max_stack, 1)
+	var existing_space := 0
 	if stack_limit > 1:
 		for entry in items:
-			var instance := entry as ItemInstance
-			if instance != null and instance.data != null and instance.data.id == item_id and instance.stack_count < stack_limit:
-				var moved := mini(remaining, stack_limit - instance.stack_count)
-				instance.stack_count += moved
+			var current := entry as ItemInstance
+			if current != null and current.data != null and current.data.id == item_id:
+				existing_space += maxi(0, stack_limit - current.stack_count)
+	var required_slots := ceili(float(maxi(0, count - existing_space)) / float(stack_limit))
+	if required_slots > capacity - items.size():
+		get_node("/root/EventBus").inventory_full.emit(item_id, count)
+		return false
+	var remaining := count
+	if stack_limit > 1:
+		for entry in items:
+			var current := entry as ItemInstance
+			if current != null and current.data != null and current.data.id == item_id and current.stack_count < stack_limit:
+				var moved := mini(remaining, stack_limit - current.stack_count)
+				current.stack_count += moved
 				remaining -= moved
 				if remaining <= 0:
 					_emit_changed()
 					return true
-	while remaining > 0 and items.size() < capacity:
+	while remaining > 0:
 		var instance := ItemInstance.new()
 		instance.data = data
 		instance.stack_count = mini(remaining, stack_limit)
 		items.append(instance)
 		remaining -= instance.stack_count
 	_emit_changed()
-	if remaining > 0:
-		get_node("/root/EventBus").inventory_full.emit(item_id, remaining)
-		return false
 	return true
 
 func equip_item(slot: StringName, item_instance: Resource) -> bool:
@@ -100,3 +107,15 @@ func _find_item_data(item_id: StringName) -> ItemData:
 			file = dir.get_next()
 		dir.list_dir_end()
 	return null
+
+func remove_item_instance(item_instance: ItemInstance) -> bool:
+	if item_instance == null:
+		return false
+	var removed := items.erase(item_instance)
+	for slot in equipment.keys():
+		if equipment[slot] == item_instance:
+			equipment.erase(slot)
+			removed = true
+	if removed:
+		_emit_changed()
+	return removed
