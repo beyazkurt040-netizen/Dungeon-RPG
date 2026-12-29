@@ -559,6 +559,7 @@ func _spawn_room() -> void:
 	enemies.clear()
 	enemy_spawn_index = 0
 	room_reward_paid = false
+	special_effects.clear()
 	reward_choice_active = false
 	path_choice_active = false
 	player_position = Vector2(480, 285)
