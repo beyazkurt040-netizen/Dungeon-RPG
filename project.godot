@@ -2,8 +2,8 @@
 config_version=5
 
 [application]
-config/name="Dungeon-RPG"
-run/main_scene="res://scenes/main.tscn"
+config/name="Eastern Fantasy 3D Prototype"
+run/main_scene="res://scenes/3d/main_3d.tscn"
 config/icon="res://assets/dungeon_icon.svg"
 
 [display]
@@ -15,6 +15,6 @@ window/stretch/mode="canvas_items"
 
 [rendering]
 textures/vram_compression/import_etc2_astc=true
-renderer/rendering_method="gl_compatibility"
-renderer/rendering_method.mobile="gl_compatibility"
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="mobile"
 textures/default_filters/use_nearest_mipmap_filter=false
