@@ -96,6 +96,8 @@ var defense := 0
 var total_kills := 0
 var menu_time := 0.0
 var audio_enabled := true
+var game_paused := false
+var audio_volume := 0.75
 var fallback_hide_queued := false
 var current_mood := "KARARLI"
 var mood_timer := 0.0
@@ -352,6 +354,34 @@ func _input(event: InputEvent) -> void:
 				selected_difficulty = posmod(selected_difficulty + direction, DifficultySystem.LEVELS.size())
 			queue_redraw()
 		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		_toggle_pause()
+		return
+	if game_paused:
+		if event is InputEventScreenTouch and event.pressed:
+			var pause_size := get_viewport_rect().size
+			var pause_point: Vector2 = event.position
+			if pause_point.y > pause_size.y * 0.38 and pause_point.y < pause_size.y * 0.53:
+				game_paused = false
+			elif pause_point.y > pause_size.y * 0.53 and pause_point.y < pause_size.y * 0.66:
+				game_paused = false
+				_reset_game()
+			elif pause_point.y > pause_size.y * 0.68 and pause_point.y < pause_size.y * 0.82:
+				if pause_point.x < pause_size.x * 0.5:
+					audio_volume = maxf(0.0, audio_volume - 0.1)
+				else:
+					audio_volume = minf(1.0, audio_volume + 0.1)
+				AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.001, audio_volume)))
+			elif pause_point.y > pause_size.y * 0.82:
+				audio_enabled = not audio_enabled
+				AudioServer.set_bus_mute(0, not audio_enabled)
+			queue_redraw()
+		elif event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ENTER, KEY_SPACE]:
+			game_paused = false
+		return
+	if event is InputEventScreenTouch and event.pressed and event.position.x > get_viewport_rect().size.x - 78.0 and event.position.y >= 56.0 and event.position.y <= 108.0:
+		_toggle_pause()
+		return
 	if rank_choice_active:
 		if event is InputEventScreenTouch and event.pressed:
 			var size := get_viewport_rect().size
@@ -422,6 +452,9 @@ func _process(delta: float) -> void:
 	if game_state != "game":
 		queue_redraw()
 		return
+	if game_paused:
+		queue_redraw()
+		return
 	if dialogue_active or reward_choice_active or rank_choice_active or path_choice_active:
 		queue_redraw()
 		return
@@ -480,7 +513,14 @@ func _process(delta: float) -> void:
 	_check_room_exit()
 	queue_redraw()
 
+func _toggle_pause() -> void:
+	if game_state != "game" or dialogue_active or reward_choice_active or rank_choice_active or path_choice_active or game_over or victory:
+		return
+	game_paused = not game_paused
+	queue_redraw()
+
 func _reset_game() -> void:
+	game_paused = false
 	game_state = "menu"
 	dialogue_active = false
 	queue_redraw()
@@ -1251,6 +1291,8 @@ func _draw() -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(size.x - 240, 36), "ODAK 80XP", HORIZONTAL_ALIGNMENT_CENTER, 68, 11, Color("#dce4ff"))
 	draw_string(ThemeDB.fallback_font, Vector2(size.x - 162, 36), "HASAR 35", HORIZONTAL_ALIGNMENT_CENTER, 68, 12, Color("#f3dfbc"))
 	draw_string(ThemeDB.fallback_font, Vector2(size.x - 84, 36), "SAVUNMA 30", HORIZONTAL_ALIGNMENT_CENTER, 68, 10, Color("#e0e8d7"))
+	_draw_ui_panel(Rect2(size.x - 70, 60, 54, 38), Color("#39333b"), Color("#9b806d"), Color("#e5d0b2"))
+	draw_string(ThemeDB.fallback_font, Vector2(size.x - 70, 85), "II", HORIZONTAL_ALIGNMENT_CENTER, 54, 18, Color("#f0d9b0"))
 	if message_timer > 0.0 or enemies.is_empty():
 		draw_string(ThemeDB.fallback_font, Vector2(250, 30), room_message, HORIZONTAL_ALIGNMENT_CENTER, 460, 16, Color("#e2c68d"))
 
@@ -1302,6 +1344,8 @@ func _draw() -> void:
 		draw_string(ThemeDB.fallback_font, Vector2(34, size.y - 112), String(line["speaker"]), HORIZONTAL_ALIGNMENT_LEFT, size.x - 68, 18, Color("#e2b65d"))
 		draw_multiline_string(ThemeDB.fallback_font, Vector2(34, size.y - 80), String(line["text"]), HORIZONTAL_ALIGNMENT_LEFT, size.x - 68, 19, 17, Color("#eee4dc"))
 		draw_string(ThemeDB.fallback_font, Vector2(size.x - 190, size.y - 18), "DEVAM ET  > ", HORIZONTAL_ALIGNMENT_RIGHT, 150, 14, Color("#d7b778"))
+	if game_paused:
+		_draw_pause_menu(size)
 	if game_over or victory:
 		draw_rect(Rect2(0, 0, size.x, size.y), Color(0, 0, 0, 0.72))
 		var end_text := "YENILDIN - YENIDEN BASLAT" if game_over else "ZINDAN TAMAMLANDI!"
@@ -1313,6 +1357,24 @@ func _draw() -> void:
 			if last_run_mastery_bonus > 0:
 				draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.5 + 114), "KARAKTER GOREVI TAMAMLANDI: +%d USTALIK" % last_run_mastery_bonus, HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, Color("#d5b778"))
 
+
+func _draw_pause_menu(size: Vector2) -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.015, 0.012, 0.02, 0.86))
+	var panel := Rect2(size.x * 0.24, size.y * 0.20, size.x * 0.52, size.y * 0.62)
+	_draw_ui_panel(panel, Color("#211d23"), Color("#a98458"), Color("#d8bd91"))
+	draw_string(ThemeDB.fallback_font, Vector2(0, panel.position.y + 42), "DURAKLATILDI", HORIZONTAL_ALIGNMENT_CENTER, size.x, 25, Color("#e4c99e"))
+	var resume_rect := Rect2(size.x * 0.32, size.y * 0.39, size.x * 0.36, 48)
+	var menu_rect := Rect2(size.x * 0.32, size.y * 0.54, size.x * 0.36, 42)
+	var volume_rect := Rect2(size.x * 0.32, size.y * 0.68, size.x * 0.36, 42)
+	var audio_rect := Rect2(size.x * 0.32, size.y * 0.80, size.x * 0.36, 34)
+	_draw_ui_panel(resume_rect, Color("#59402a"), Color("#b28a48"), Color("#f3dfbc"))
+	_draw_ui_panel(menu_rect, Color("#353039"), Color("#8b7770"), Color("#cbb9a7"))
+	_draw_ui_panel(volume_rect, Color("#303a3c"), Color("#7fa18b"), Color("#c5d8cb"))
+	_draw_ui_panel(audio_rect, Color("#353039"), Color("#8b7770"), Color("#cbb9a7"))
+	draw_string(ThemeDB.fallback_font, Vector2(0, resume_rect.position.y + 30), "DEVAM ET", HORIZONTAL_ALIGNMENT_CENTER, size.x, 18, Color("#fff0d7"))
+	draw_string(ThemeDB.fallback_font, Vector2(0, menu_rect.position.y + 27), "ANA MENU", HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, Color("#eee4dc"))
+	draw_string(ThemeDB.fallback_font, Vector2(0, volume_rect.position.y + 27), "SES -   %.0f%%   +" % (audio_volume * 100.0), HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, Color("#e0e8d7"))
+	draw_string(ThemeDB.fallback_font, Vector2(0, audio_rect.position.y + 23), "SES: %s" % ("ACIK" if audio_enabled else "KAPALI"), HORIZONTAL_ALIGNMENT_CENTER, size.x, 13, Color("#d4c8b8"))
 
 func _hide_boot_fallback() -> void:
 	var fallback := get_node_or_null("BootFallback")
