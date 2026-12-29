@@ -162,6 +162,18 @@ func _test_character_mastery(failures: Array[String]) -> void:
 	var repeated := CharacterMastery.record_run(rewarded["profile"], 0, 1, 1, false, 1, 1)
 	if int(repeated["task_reward"]) != 0:
 		failures.append("Character-specific task reward was granted more than once")
+	for character_id in range(5):
+		var novice_title := CharacterMastery.title_info(character_id, 0)
+		var veteran_title := CharacterMastery.title_info(character_id, 6)
+		var legend_title := CharacterMastery.title_info(character_id, 9)
+		if String(novice_title["title"]) != "Acemi":
+			failures.append("Character mastery novice title is incorrect: %d" % character_id)
+		if String(veteran_title["title"]) == "Acemi" or String(veteran_title["title"]) == String(legend_title["title"]):
+			failures.append("Character-specific mastery titles did not unlock distinctly: %d" % character_id)
+		if int(CharacterMastery.title_info(character_id, 2)["next_level"]) != 3:
+			failures.append("First mastery title milestone is incorrect: %d" % character_id)
+		if not bool(legend_title["maxed"]) or String(legend_title["next_title"]) != "Maksimum":
+			failures.append("Legendary mastery title did not cap correctly: %d" % character_id)
 	var capped_progress := CharacterMastery.progress_to_next(2500)
 	if int(capped_progress["level"]) != 9 or float(capped_progress["ratio"]) != 1.0:
 		failures.append("Mastery progress bar did not handle maximum level")
