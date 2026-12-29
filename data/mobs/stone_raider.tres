@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MobData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/mobs/mob_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"stone_raider"
+max_hp = 80.0
+atk = 8.0
+def = 2.0
+move_speed = 3.0
+aggro_radius = 9.0
+leash_radius = 18.0
+attack_cooldown = 1.5
+exp_reward = 12

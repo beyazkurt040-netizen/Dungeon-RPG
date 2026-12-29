@@ -1,0 +1,41 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://entities/mobs/mob_ai.gd" id="1_mob"]
+[ext_resource type="Resource" path="res://data/mobs/stone_raider.tres" id="2_mob_data"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_mob"]
+radius = 0.42
+height = 1.8
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_mob"]
+radius = 0.42
+height = 1.8
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_mob_hitbox"]
+radius = 0.55
+height = 2.0
+
+[node name="StoneRaider" type="CharacterBody3D"]
+collision_layer = 4
+collision_mask = 1 | 2
+script = ExtResource("1_mob")
+mob_data = ExtResource("2_mob_data")
+navigation_agent = NodePath("NavigationAgent3D")
+max_health = 65.0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("CapsuleShape3D_mob")
+
+[node name="Visual" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.9, 0)
+mesh = SubResource("CapsuleMesh_mob")
+
+[node name="NavigationAgent3D" type="NavigationAgent3D" parent="."]
+
+[node name="MobHitbox" type="Area3D" parent="."]
+collision_layer = 16
+collision_mask = 2
+monitoring = true
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="MobHitbox"]
+shape = SubResource("CapsuleShape3D_mob_hitbox")

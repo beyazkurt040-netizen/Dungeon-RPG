@@ -1,0 +1,236 @@
+[gd_scene load_steps=16 format=3]
+
+[ext_resource type="Script" path="res://entities/player/player_controller.gd" id="1_player"]
+[ext_resource type="Script" path="res://scripts/3d/damage_popup_pool.gd" id="2_popups"]
+[ext_resource type="PackedScene" path="res://scenes/3d/damage_popup.tscn" id="8_popup_scene"]
+[ext_resource type="PackedScene" path="res://scenes/3d/mob.tscn" id="4_mob"]
+[ext_resource type="Shader" path="res://shaders/upgrade_glint.gdshader" id="5_shader"]
+[ext_resource type="Script" path="res://systems/loot/loot_spawner.gd" id="6_loot"]
+[ext_resource type="Script" path="res://ui/hud_controller.gd" id="7_hud"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_upgrade"]
+shader = ExtResource("5_shader")
+shader_parameter/upgrade_level = 0
+shader_parameter/rim_color = Color(0.45, 0.72, 1, 1)
+shader_parameter/rim_power = 3.0
+shader_parameter/pulse_speed = 1.5
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 1
+background_color = Color(0.12, 0.16, 0.2, 1)
+ambient_light_source = 3
+ambient_light_color = Color(0.58, 0.62, 0.7, 1)
+ambient_light_energy = 0.65
+tonemap_mode = 3
+glow_enabled = true
+glow_intensity = 0.35
+fog_enabled = true
+fog_light_color = Color(0.72, 0.57, 0.39, 1)
+fog_density = 0.008
+fog_depth_enabled = true
+fog_depth_begin = 8.0
+fog_depth_end = 70.0
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.012
+glow_hdr_threshold = 1.15
+
+[sub_resource type="StandardMaterial3D" id="Material_ground_stone"]
+albedo_color = Color(0.31, 0.29, 0.25, 1)
+metallic = 0.0
+roughness = 0.92
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
+size = Vector3(50, 1, 50)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ground"]
+size = Vector3(50, 1, 50)
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
+radius = 0.38
+height = 1.8
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_player"]
+radius = 0.38
+height = 1.8
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_player_attack"]
+radius = 1.4
+
+[node name="Main3D" type="Node3D"]
+
+[node name="World" type="Node3D" parent="."]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="World"]
+environment = SubResource("Environment_main")
+
+[node name="Sun" type="DirectionalLight3D" parent="World"]
+rotation = Vector3(-0.75, -0.55, 0)
+light_color = Color(1, 0.78, 0.56, 1)
+light_energy = 1.25
+shadow_enabled = true
+
+[node name="Ground" type="StaticBody3D" parent="World"]
+position = Vector3(0, -0.5, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="World/Ground"]
+shape = SubResource("BoxShape3D_ground")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="World/Ground"]
+mesh = SubResource("BoxMesh_ground")
+material_override = SubResource("Material_ground_stone")
+
+[node name="Player" type="CharacterBody3D" parent="."]
+position = Vector3(0, 1, 3)
+collision_layer = 2
+collision_mask = 1 | 4
+script = ExtResource("1_player")
+camera_pivot = NodePath("CameraPivot")
+attack_area = NodePath("PlayerHitbox")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Player"]
+shape = SubResource("CapsuleShape3D_player")
+
+[node name="Visual" type="MeshInstance3D" parent="Player" groups=["upgrade_visual"]]
+position = Vector3(0, 0.9, 0)
+mesh = SubResource("CapsuleMesh_player")
+material_override = SubResource("ShaderMaterial_upgrade")
+
+[node name="PlayerHitbox" type="Area3D" parent="Player"]
+position = Vector3(0, 0.9, -1.0)
+collision_layer = 8
+collision_mask = 4
+monitoring = true
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Player/PlayerHitbox"]
+shape = SubResource("SphereShape3D_player_attack")
+
+[node name="CameraPivot" type="Node3D" parent="Player"]
+position = Vector3(0, 1.5, 0)
+
+[node name="SpringArm3D" type="SpringArm3D" parent="Player/CameraPivot"]
+spring_length = 5.0
+collision_mask = 1 | 4
+
+[node name="Camera3D" type="Camera3D" parent="Player/CameraPivot/SpringArm3D"]
+current = true
+fov = 70.0
+
+[node name="MobSpawner" type="Node3D" parent="World"]
+
+[node name="LootSpawner" type="Node3D" parent="World"]
+script = ExtResource("6_loot")
+
+[node name="StoneRaider" parent="World/MobSpawner" instance=ExtResource("4_mob")]
+position = Vector3(2, 1, -3)
+
+[node name="DamagePopupPool" type="CanvasLayer" parent="."]
+script = ExtResource("2_popups")
+camera = NodePath("../Player/CameraPivot/SpringArm3D/Camera3D")
+popup_scene = ExtResource("8_popup_scene")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("7_hud")
+player_path = NodePath("../Player")
+hp_bar_path = NodePath("HPBar")
+sp_bar_path = NodePath("SPBar")
+hp_label_path = NodePath("HPLabel")
+inventory_panel_path = NodePath("InventoryPanel")
+blacksmith_panel_path = NodePath("BlacksmithPanel")
+inventory_button_path = NodePath("InventoryButton")
+blacksmith_button_path = NodePath("BlacksmithButton")
+
+[node name="HPBar" type="ProgressBar" parent="HUD"]
+offset_left = 18.0
+offset_top = 18.0
+offset_right = 238.0
+offset_bottom = 38.0
+max_value = 100.0
+value = 100.0
+show_percentage = false
+
+[node name="SPBar" type="ProgressBar" parent="HUD"]
+offset_left = 18.0
+offset_top = 44.0
+offset_right = 238.0
+offset_bottom = 64.0
+max_value = 100.0
+value = 100.0
+show_percentage = false
+
+[node name="HPLabel" type="Label" parent="HUD"]
+offset_left = 250.0
+offset_top = 16.0
+offset_right = 430.0
+offset_bottom = 42.0
+text = "HP 100 / 100"
+
+[node name="SkillSlots" type="HBoxContainer" parent="HUD"]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -180.0
+offset_top = -72.0
+offset_right = 180.0
+offset_bottom = -16.0
+alignment = 1
+
+[node name="Skill1" type="Button" parent="HUD/SkillSlots"]
+custom_minimum_size = Vector2(64, 52)
+text = "1"
+
+[node name="Skill2" type="Button" parent="HUD/SkillSlots"]
+custom_minimum_size = Vector2(64, 52)
+text = "2"
+
+[node name="Skill3" type="Button" parent="HUD/SkillSlots"]
+custom_minimum_size = Vector2(64, 52)
+text = "3"
+
+[node name="Skill4" type="Button" parent="HUD/SkillSlots"]
+custom_minimum_size = Vector2(64, 52)
+text = "4"
+
+[node name="Status" type="Label" parent="HUD"]
+offset_left = 18.0
+offset_top = 18.0
+offset_right = 360.0
+offset_bottom = 54.0
+text = "3D PROTOTYPE  |  HP 100  |  SP 100"
+
+[node name="InventoryButton" type="Button" parent="HUD"]
+offset_left = 18.0
+offset_top = 78.0
+offset_right = 142.0
+offset_bottom = 116.0
+text = "Inventory"
+
+[node name="BlacksmithButton" type="Button" parent="HUD"]
+offset_left = 150.0
+offset_top = 78.0
+offset_right = 274.0
+offset_bottom = 116.0
+text = "Blacksmith"
+
+[node name="InventoryPanel" type="PanelContainer" parent="HUD"]
+visible = false
+offset_left = 280.0
+offset_top = 90.0
+offset_right = 620.0
+offset_bottom = 390.0
+
+[node name="InventoryTitle" type="Label" parent="HUD/InventoryPanel"]
+text = "Inventory — grid UI hook"
+
+[node name="BlacksmithPanel" type="PanelContainer" parent="HUD"]
+visible = false
+offset_left = 630.0
+offset_top = 90.0
+offset_right = 940.0
+offset_bottom = 390.0
+
+[node name="BlacksmithTitle" type="Label" parent="HUD/BlacksmithPanel"]
+text = "Blacksmith — upgrade UI hook"

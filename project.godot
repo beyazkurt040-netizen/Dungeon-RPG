@@ -2,8 +2,24 @@
 config_version=5
 
 [application]
-config/name="Dungeon-RPG"
-run/main_scene="res://scenes/main.tscn"
+config/name="Eastern Fantasy 3D Prototype"
+run/main_scene="res://scenes/3d/main_3d.tscn"
+config/icon="res://assets/dungeon_icon.svg"
+
+[autoload]
+EventBus="*res://autoload/event_bus.gd"
+CombatService="*res://autoload/combat_service.gd"
+InventoryService="*res://autoload/inventory_service.gd"
+UpgradeService="*res://autoload/upgrade_service.gd"
+PoolManager="*res://autoload/pool_manager.gd"
+
+[layer_names]
+3d_physics/layer_1="World_Terrain"
+3d_physics/layer_2="Player"
+3d_physics/layer_3="Mob"
+3d_physics/layer_4="Hitbox_Player"
+3d_physics/layer_5="Hitbox_Mob"
+3d_physics/layer_6="Loot"
 
 [display]
 window/size/viewport_width=960
@@ -12,8 +28,16 @@ window/size/window_width_override=960
 window/size/window_height_override=540
 window/stretch/mode="canvas_items"
 
+[physics]
+3d/default_gravity=9.8
+3d/default_gravity_vector=Vector3(0, -1, 0)
+
+[navigation]
+3d/default_cell_size=0.25
+3d/default_edge_connection_margin=0.25
+
 [rendering]
 textures/vram_compression/import_etc2_astc=true
-renderer/rendering_method="gl_compatibility"
-renderer/rendering_method.mobile="gl_compatibility"
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="mobile"
 textures/default_filters/use_nearest_mipmap_filter=false

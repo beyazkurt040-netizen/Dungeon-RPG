@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/items/item_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"iron_sword"
+display_name = "Iron Sword"
+category = 0
+equip_slot = &"weapon"
+base_atk = 12.0
+base_def = 0.0
+max_stack = 1
+upgrade_table_id = &"standard_weapon"
