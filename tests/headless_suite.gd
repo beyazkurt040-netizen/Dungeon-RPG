@@ -15,6 +15,7 @@ const ObjectPool = preload("res://scripts/systems/object_pool.gd")
 const ChoiceLayout = preload("res://scripts/systems/choice_layout.gd")
 const Progression = preload("res://scripts/game/progression.gd")
 const DifficultySystem = preload("res://scripts/systems/difficulty_system.gd")
+const RoomEventSystem = preload("res://scripts/systems/room_event_system.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -24,6 +25,7 @@ func _run() -> void:
 	_test_character_matrix(failures)
 	_test_choice_layout_and_xp_spending(failures)
 	_test_difficulty_scaling(failures)
+	_test_room_events(failures)
 	_test_dungeon_seeds(failures)
 	_test_dungeon_routes(failures)
 	_test_run_ledger(failures)
@@ -88,6 +90,24 @@ func _test_difficulty_scaling(failures: Array[String]) -> void:
 		failures.append("Difficulty value scaling failed")
 	if DifficultySystem.clamp_index(99) != 4 or DifficultySystem.clamp_index(-1) != 0:
 		failures.append("Difficulty index clamping failed")
+
+func _test_room_events(failures: Array[String]) -> void:
+	var ambush := RoomEventSystem.new()
+	ambush.begin("ambush")
+	if not ambush.on_enemy_defeated():
+		failures.append("Ambush did not trigger after first enemy defeat")
+	if ambush.on_enemy_defeated():
+		failures.append("Ambush triggered more than once")
+	var seal := RoomEventSystem.new()
+	seal.begin("timed_seal", 2.0)
+	var first_tick := seal.tick(0.75)
+	if bool(first_tick.get("failure_wave", true)) or absf(float(first_tick.get("remaining", 0.0)) - 1.25) > 0.01:
+		failures.append("Timed seal countdown failed")
+	var expiry := seal.tick(1.3)
+	if not bool(expiry.get("failure_wave", false)) or seal.active:
+		failures.append("Timed seal did not trigger its failure wave")
+	if bool(seal.tick(1.0).get("failure_wave", true)):
+		failures.append("Timed seal failure wave repeated")
 
 func _test_character_matrix(failures: Array[String]) -> void:
 	var all_mutation_ids: Dictionary = {}
