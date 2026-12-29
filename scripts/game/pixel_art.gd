@@ -69,7 +69,8 @@ static func draw_boss(target: CanvasItem, center: Vector2, flash: bool = false, 
 
 
 static func _draw_atlas_creature(target: CanvasItem, center: Vector2, frame: int, flash: bool = false) -> void:
-	var destination := Rect2(center - Vector2(56, 48), Vector2(112, 96))
+	var sprite_size := Vector2(142, 122) if frame == 5 else Vector2(112, 96)
+	var destination := Rect2(center - sprite_size * 0.5, sprite_size)
 	var source := Rect2(Vector2(frame * 112, 0), Vector2(112, 96))
 	target.draw_circle(center + Vector2(0, 37), 22.0, Color(0.008, 0.006, 0.012, 0.55))
 	var tint := Color("#fff0cf") if flash else Color.WHITE
