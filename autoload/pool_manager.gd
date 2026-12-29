@@ -9,7 +9,7 @@ func prewarm(scene: PackedScene, count: int, parent: Node) -> void:
 	if scene == null or parent == null:
 		return
 	var key := _key(scene)
-	var bucket: Array[Node] = _available.get(key, [])
+	var bucket: Array[Node] = _get_bucket(key)
 	while bucket.size() < mini(count, max_pool_size):
 		var instance := scene.instantiate()
 		parent.add_child(instance)
@@ -63,3 +63,12 @@ func _key(scene: PackedScene) -> String:
 		key = str(scene.get_instance_id())
 	_scene_ids[key] = scene
 	return key
+
+func _get_bucket(key: String) -> Array[Node]:
+	var result: Array[Node] = []
+	var stored: Variant = _available.get(key, [])
+	if stored is Array:
+		for candidate in stored:
+			if candidate is Node:
+				result.append(candidate)
+	return result
