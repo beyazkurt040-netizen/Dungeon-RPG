@@ -47,6 +47,7 @@ func _ready() -> void:
 	if navigation_agent:
 		navigation_agent.path_desired_distance = 0.5
 		navigation_agent.target_desired_distance = 1.2
+		navigation_agent.avoidance_enabled = true
 	health_changed.emit(health, max_health)
 
 func _physics_process(delta: float) -> void:
@@ -74,7 +75,7 @@ func _update_ai(_delta: float) -> void:
 		velocity.z = move_toward(velocity.z, 0.0, move_speed)
 		return
 	var distance := global_position.distance_to(_player.global_position)
-	if global_position.distance_to(spawn_position) > leash_distance:
+	if _player.global_position.distance_to(spawn_position) > leash_distance:
 		state = State.RETURN
 	elif distance <= aggro_radius:
 		state = State.CHASE
@@ -82,6 +83,10 @@ func _update_ai(_delta: float) -> void:
 		state = State.IDLE
 	if state == State.RETURN:
 		_move_to(spawn_position)
+		if global_position.distance_to(spawn_position) <= 1.0:
+			health = max_health
+			state = State.IDLE
+			health_changed.emit(health, max_health)
 	elif state == State.CHASE:
 		if distance <= attack_range:
 			state = State.ATTACK
