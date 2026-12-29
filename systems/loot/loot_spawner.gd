@@ -25,7 +25,7 @@ func spawn_from_table(table: Array[LootEntry], origin: Vector3) -> void:
 			if pickup == null:
 				push_error("LootSpawner3D: pickup scene root must be Area3D.")
 				return
-			pickup.set("item_id", String(entry.item_id))
+			pickup.set("item_id", entry.item_id)
 			pickup.set("amount", _rng.randi_range(entry.min_count, maxi(entry.min_count, entry.max_count)))
 			add_child(pickup)
 			var scatter := Vector3(_rng.randf_range(-0.8, 0.8), 0.25, _rng.randf_range(-0.8, 0.8))
