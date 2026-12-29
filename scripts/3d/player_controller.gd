@@ -2,6 +2,7 @@ extends CharacterBody3D
 class_name PlayerController3D
 
 signal health_changed(current: float, maximum: float)
+signal sp_changed(current: float, maximum: float)
 signal attack_started(combo_index: int)
 signal hit_confirmed(target: Node, damage: float, critical: bool)
 signal died
@@ -13,6 +14,7 @@ enum CombatState { IDLE, COMBO_1, COMBO_2, COMBO_3, SKILL, STAGGER, DEAD }
 @export var rotation_speed: float = 12.0
 @export var gravity: float = 18.0
 @export var max_health: float = 100.0
+@export var max_sp: float = 100.0
 @export var attack_damage: float = 18.0
 @export var attack_range: float = 2.2
 @export var attack_radius: float = 1.15
@@ -27,6 +29,8 @@ enum CombatState { IDLE, COMBO_1, COMBO_2, COMBO_3, SKILL, STAGGER, DEAD }
 @export var attack_area: Area3D
 
 var health: float
+var sp: float
+var _skill_cooldowns: Dictionary = {}
 var combat_state: CombatState = CombatState.IDLE
 var _camera_dragging: bool = false
 var _combo_index: int = 0
@@ -38,10 +42,13 @@ var _hit_stop_active: bool = false
 func _ready() -> void:
 	_ensure_input_actions()
 	health = max_health
+	sp = max_sp
+	floor_snap_length = 0.4
 	add_to_group("player")
 	collision_layer = 1 << 1
 	collision_mask = (1 << 0) | (1 << 2)
 	health_changed.emit(health, max_health)
+	sp_changed.emit(sp, max_sp)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
@@ -53,6 +60,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	_combo_timer = maxf(0.0, _combo_timer - delta)
+	for skill_id in _skill_cooldowns.keys():
+		var remaining: float = _skill_cooldowns[skill_id]
+		remaining = maxf(0.0, remaining - delta)
+		if remaining <= 0.0:
+			_skill_cooldowns.erase(skill_id)
+		else:
+			_skill_cooldowns[skill_id] = remaining
 	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
 	if _combo_timer <= 0.0:
 		_combo_index = 0
@@ -121,6 +135,31 @@ func try_attack() -> void:
 	_is_attacking = false
 	if combat_state != CombatState.DEAD:
 		combat_state = CombatState.IDLE
+
+func activate_skill(skill: SkillData) -> bool:
+	if skill == null or combat_state == CombatState.DEAD or sp < skill.sp_cost:
+		return false
+	var cooldown_left: float = _skill_cooldowns.get(skill.id, 0.0)
+	if cooldown_left > 0.0:
+		return false
+	sp -= skill.sp_cost
+	sp_changed.emit(sp, max_sp)
+	_skill_cooldowns[skill.id] = skill.cooldown
+	combat_state = CombatState.SKILL
+	if skill.vfx_scene != null:
+		var effect := PoolManager.acquire(skill.vfx_scene, get_tree().current_scene)
+		if effect != null:
+			effect.global_position = global_position
+	for target in _collect_attack_targets():
+		var target_3d := target as Node3D
+		if target_3d == null:
+			continue
+		var direction := (target_3d.global_position - global_position).normalized()
+		CombatService.apply_damage(self, target, attack_damage * skill.damage_mult, false, direction * skill.knockback_force, &"physical")
+	await get_tree().create_timer(0.25).timeout
+	if combat_state == CombatState.SKILL:
+		combat_state = CombatState.IDLE
+	return true
 
 func _collect_attack_targets() -> Array[Node]:
 	var result: Array[Node] = []
