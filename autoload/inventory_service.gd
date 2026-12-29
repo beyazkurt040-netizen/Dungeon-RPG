@@ -112,7 +112,10 @@ func _find_item_data(item_id: StringName) -> ItemData:
 func remove_item_instance(item_instance: ItemInstance) -> bool:
 	if item_instance == null:
 		return false
-	var removed := items.erase(item_instance)
+	var removed := false
+	if items.has(item_instance):
+		items.erase(item_instance)
+		removed = true
 	for slot in equipment.keys():
 		if equipment[slot] == item_instance:
 			equipment.erase(slot)
