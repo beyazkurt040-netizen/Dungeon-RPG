@@ -9,6 +9,9 @@ class_name GameServiceHub3D
 @onready var inventory_service: Node = get_node_or_null(inventory_service_path)
 @onready var upgrade_service: Node = get_node_or_null(upgrade_service_path)
 
+func _ready() -> void:
+	add_to_group("game_services")
+
 func deal_damage(target: Node, amount: float, source_position: Vector3) -> float:
 	if is_instance_valid(combat_service) and combat_service.has_method("apply_damage"):
 		return combat_service.apply_damage(target, amount, source_position)
