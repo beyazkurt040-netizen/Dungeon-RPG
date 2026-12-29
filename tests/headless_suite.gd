@@ -18,6 +18,7 @@ const DifficultySystem = preload("res://scripts/systems/difficulty_system.gd")
 const RoomEventSystem = preload("res://scripts/systems/room_event_system.gd")
 const MetaProgression = preload("res://scripts/systems/meta_progression.gd")
 const CharacterMastery = preload("res://scripts/systems/character_mastery.gd")
+const SpecialVisuals = preload("res://scripts/systems/special_visuals.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -30,6 +31,7 @@ func _run() -> void:
 	_test_room_events(failures)
 	_test_meta_progression(failures)
 	_test_character_mastery(failures)
+	_test_special_visual_profiles(failures)
 	_test_dungeon_seeds(failures)
 	_test_dungeon_routes(failures)
 	_test_run_ledger(failures)
@@ -37,7 +39,7 @@ func _run() -> void:
 	_test_object_pool(failures)
 	_test_project_inventory(failures)
 	if failures.is_empty():
-		print("DUNGEON_TESTS: PASS characters=5 ranks=9 class_trials=5 dungeon_seeds=300 route_paths=4 runtime_systems=7 enemy_roles=5 inventory=checked")
+		print("DUNGEON_TESTS: PASS characters=5 special_visuals=5 ranks=9 class_trials=5 dungeon_seeds=300 route_paths=4 runtime_systems=7 enemy_roles=5 inventory=checked")
 		quit(0)
 	else:
 		for failure in failures:
