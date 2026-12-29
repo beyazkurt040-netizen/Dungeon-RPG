@@ -84,6 +84,7 @@ var selected_character := 0
 var selected_difficulty := 1
 var room_event = RoomEventSystem.new()
 var meta_profile: Dictionary = {}
+var last_run_shards := 0
 var room_reward_paid := false
 var reward_choice_active := false
 var special_cooldown := 0.0
@@ -966,6 +967,7 @@ func _save_run_result(won: bool) -> void:
 	profile["last_run"] = run_ledger.to_dictionary()
 	var meta_result := MetaProgression.award_run(profile.get("meta", {}), run_ledger.rooms_cleared, run_ledger.enemies_killed, won)
 	meta_profile = meta_result["data"]
+	last_run_shards = int(meta_result["earned"])
 	profile["meta"] = meta_profile
 	if SaveService.save_profile(profile):
 		room_message = "KALICI ODUL: +%d RUH PARCASI" % int(meta_result["earned"])
@@ -1290,6 +1292,7 @@ func _draw() -> void:
 		draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.5 + 34), "YENIDEN BASLAMAK ICIN DOKUN", HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Color("#d4c8b8"))
 		if run_ledger != null:
 			draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.5 + 62), "%d OD A  |  %d DUSMAN  |  %s" % [run_ledger.rooms_cleared, run_ledger.enemies_killed, run_ledger.highest_rank], HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, Color("#d7bd91"))
+			draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.5 + 88), "KALICI ODUL: +%d RUH PARCASI" % last_run_shards, HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Color("#a8d2bd"))
 
 
 func _hide_boot_fallback() -> void:
