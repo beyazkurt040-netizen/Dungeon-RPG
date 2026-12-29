@@ -1,4 +1,6 @@
 extends CharacterBody3D
+
+const LOOT_PICKUP_SCENE: PackedScene = preload("res://scenes/3d/world_pickup.tscn")
 class_name MobAI3D
 
 signal health_changed(current: float, maximum: float)
@@ -107,6 +109,14 @@ func _move_to(destination: Vector3) -> void:
 			velocity.z = direction.z * move_speed
 			_face(destination)
 
+func _spawn_loot() -> void:
+	var pickup := LOOT_PICKUP_SCENE.instantiate() as Area3D
+	if pickup == null:
+		return
+	pickup.set("item_id", loot_id)
+	pickup.global_position = global_position + Vector3(0.0, 0.35, 0.0)
+	get_tree().current_scene.add_child(pickup)
+
 func _face(point: Vector3) -> void:
 	var direction := point - global_position
 	direction.y = 0.0
@@ -126,5 +136,6 @@ func take_damage(amount: float, source_position: Vector3) -> float:
 	if health <= 0.0:
 		state = State.DEAD
 		died.emit(loot_id, global_position)
+		_spawn_loot()
 		queue_free()
 	return applied
