@@ -14,6 +14,7 @@ const CombatFeedback = preload("res://scripts/systems/combat_feedback.gd")
 const ObjectPool = preload("res://scripts/systems/object_pool.gd")
 const ChoiceLayout = preload("res://scripts/systems/choice_layout.gd")
 const Progression = preload("res://scripts/game/progression.gd")
+const DifficultySystem = preload("res://scripts/systems/difficulty_system.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -22,6 +23,7 @@ func _run() -> void:
 	var failures: Array[String] = []
 	_test_character_matrix(failures)
 	_test_choice_layout_and_xp_spending(failures)
+	_test_difficulty_scaling(failures)
 	_test_dungeon_seeds(failures)
 	_test_dungeon_routes(failures)
 	_test_run_ledger(failures)
@@ -63,6 +65,29 @@ func _test_choice_layout_and_xp_spending(failures: Array[String]) -> void:
 	if not progression.spend_xp(0):
 		failures.append("Zero-cost XP transaction should be valid")
 
+
+func _test_difficulty_scaling(failures: Array[String]) -> void:
+	if DifficultySystem.LEVELS.size() != 5:
+		failures.append("Difficulty system must expose five tiers")
+		return
+	var previous_hp := 0.0
+	var previous_damage := 0.0
+	for index in range(DifficultySystem.LEVELS.size()):
+		var profile := DifficultySystem.profile(index)
+		var hp := float(profile.get("enemy_hp", 0.0))
+		var damage := float(profile.get("incoming_damage", 0.0))
+		if hp <= 0.0 or damage <= 0.0:
+			failures.append("Difficulty profile has invalid combat multipliers: %d" % index)
+		if index > 0 and (hp <= previous_hp or damage <= previous_damage):
+			failures.append("Difficulty tiers are not progressively harder: %d" % index)
+		previous_hp = hp
+		previous_damage = damage
+	if String(DifficultySystem.profile(0).get("name", "")) != "BASIT" or String(DifficultySystem.profile(4).get("name", "")) != "IMKANSIZ":
+		failures.append("Difficulty tier labels are incorrect")
+	if DifficultySystem.scale_value(100, 1.5) != 150 or DifficultySystem.scale_value(1, 0.1) != 1:
+		failures.append("Difficulty value scaling failed")
+	if DifficultySystem.clamp_index(99) != 4 or DifficultySystem.clamp_index(-1) != 0:
+		failures.append("Difficulty index clamping failed")
 
 func _test_character_matrix(failures: Array[String]) -> void:
 	var all_mutation_ids: Dictionary = {}
