@@ -109,7 +109,7 @@ func try_attack() -> void:
 	var hits := _collect_attack_targets()
 	for target in hits:
 		if target.has_method("take_damage"):
-			var damage := attack_damage * (1.0 + 0.15 * float(_combo_index - 1))
+			var damage := attack_damage * (1.0 + 0.15 * (_combo_index - 1))
 			var target_3d := target as Node3D
 			if target_3d == null:
 				continue
