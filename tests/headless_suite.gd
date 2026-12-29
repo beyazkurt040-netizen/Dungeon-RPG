@@ -17,6 +17,7 @@ const Progression = preload("res://scripts/game/progression.gd")
 const DifficultySystem = preload("res://scripts/systems/difficulty_system.gd")
 const RoomEventSystem = preload("res://scripts/systems/room_event_system.gd")
 const MetaProgression = preload("res://scripts/systems/meta_progression.gd")
+const CharacterMastery = preload("res://scripts/systems/character_mastery.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -28,6 +29,7 @@ func _run() -> void:
 	_test_difficulty_scaling(failures)
 	_test_room_events(failures)
 	_test_meta_progression(failures)
+	_test_character_mastery(failures)
 	_test_dungeon_seeds(failures)
 	_test_dungeon_routes(failures)
 	_test_run_ledger(failures)
@@ -129,6 +131,26 @@ func _test_meta_progression(failures: Array[String]) -> void:
 	var invalid := MetaProgression.purchase(meta, "unknown")
 	if bool(invalid.get("success", true)):
 		failures.append("Meta progression accepted an unknown upgrade")
+
+func _test_character_mastery(failures: Array[String]) -> void:
+	var first := CharacterMastery.record_run({}, 0, 5, 10, false, 4, 2)
+	var profile: Dictionary = first["profile"]
+	var kara := CharacterMastery.get_character(profile, 0)
+	if int(first["earned"]) != 45 or int(kara["runs"]) != 1 or int(kara["kills"]) != 10:
+		failures.append("Character mastery did not record a defeat run correctly")
+	var second := CharacterMastery.record_run(profile, 0, 8, 15, true, 9, 5)
+	profile = second["profile"]
+	kara = CharacterMastery.get_character(profile, 0)
+	if int(kara["runs"]) != 2 or int(kara["victories"]) != 1 or int(kara["rooms"]) != 13:
+		failures.append("Character mastery cumulative counters are incorrect")
+	if int(kara["points"]) != 125 or int(second["level"]) != 2:
+		failures.append("Character mastery points or level threshold failed")
+	var sera := CharacterMastery.get_character(profile, 1)
+	if int(sera["runs"]) != 0 or int(sera["points"]) != 0:
+		failures.append("Character mastery leaked progress between characters")
+	var normalized := CharacterMastery.normalize({"runs":-4,"victories":9,"points":-10})
+	if int(normalized["runs"]) != 0 or int(normalized["victories"]) != 0 or int(normalized["points"]) != 0:
+		failures.append("Character mastery did not sanitize invalid save data")
 
 func _test_room_events(failures: Array[String]) -> void:
 	var ambush := RoomEventSystem.new()
