@@ -16,6 +16,7 @@ const ChoiceLayout = preload("res://scripts/systems/choice_layout.gd")
 const Progression = preload("res://scripts/game/progression.gd")
 const DifficultySystem = preload("res://scripts/systems/difficulty_system.gd")
 const RoomEventSystem = preload("res://scripts/systems/room_event_system.gd")
+const MetaProgression = preload("res://scripts/systems/meta_progression.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -26,6 +27,7 @@ func _run() -> void:
 	_test_choice_layout_and_xp_spending(failures)
 	_test_difficulty_scaling(failures)
 	_test_room_events(failures)
+	_test_meta_progression(failures)
 	_test_dungeon_seeds(failures)
 	_test_dungeon_routes(failures)
 	_test_run_ledger(failures)
@@ -90,6 +92,43 @@ func _test_difficulty_scaling(failures: Array[String]) -> void:
 		failures.append("Difficulty value scaling failed")
 	if DifficultySystem.clamp_index(99) != 4 or DifficultySystem.clamp_index(-1) != 0:
 		failures.append("Difficulty index clamping failed")
+
+func _test_meta_progression(failures: Array[String]) -> void:
+	var empty := MetaProgression.normalize({})
+	if int(empty["soul_shards"]) != 0 or int(empty["health_level"]) != 0:
+		failures.append("Meta progression defaults are invalid")
+	var awarded := MetaProgression.award_run({}, 5, 20, false)
+	var meta: Dictionary = awarded["data"]
+	if int(awarded["earned"]) != 24 or int(meta["soul_shards"]) != 24:
+		failures.append("Defeat run shard reward calculation failed")
+	var victory := MetaProgression.award_run(meta, 10, 50, true)
+	meta = victory["data"]
+	if int(victory["earned"]) != 90 or int(meta["runs"]) != 2:
+		failures.append("Victory run reward or run counter failed")
+	meta["soul_shards"] = 1000
+	var health_purchase := MetaProgression.purchase(meta, "health")
+	if not bool(health_purchase.get("success", false)):
+		failures.append("Affordable permanent health upgrade failed")
+	meta = health_purchase["data"]
+	if int(meta["health_level"]) != 1 or int(meta["soul_shards"]) != 970 or MetaProgression.health_bonus(meta) != 8:
+		failures.append("Health upgrade cost or stat bonus failed")
+	var damage_purchase := MetaProgression.purchase(meta, "damage")
+	if not bool(damage_purchase.get("success", false)):
+		failures.append("Affordable permanent damage upgrade failed")
+	meta = damage_purchase["data"]
+	if int(meta["damage_level"]) != 1 or MetaProgression.damage_bonus(meta) != 2:
+		failures.append("Damage upgrade stat bonus failed")
+	meta["soul_shards"] = 0
+	var rejected := MetaProgression.purchase(meta, "damage")
+	if bool(rejected.get("success", true)) or String(rejected.get("reason", "")) != "insufficient_shards":
+		failures.append("Meta progression allowed an unaffordable purchase")
+	meta["health_level"] = MetaProgression.MAX_LEVEL
+	var capped := MetaProgression.purchase(meta, "health")
+	if bool(capped.get("success", true)) or String(capped.get("reason", "")) != "max_level":
+		failures.append("Meta progression exceeded maximum upgrade level")
+	var invalid := MetaProgression.purchase(meta, "unknown")
+	if bool(invalid.get("success", true)):
+		failures.append("Meta progression accepted an unknown upgrade")
 
 func _test_room_events(failures: Array[String]) -> void:
 	var ambush := RoomEventSystem.new()
