@@ -21,15 +21,17 @@ static func generate(seed_value: int, floor_index: int = 1) -> Dictionary:
 		_room("ritual", "cursed_ritual", 3, -1, 3, biome, "curse_choice"),
 		_room("trap_hall", "trap_hall", 3, 1, 3, biome, "timed_seal"),
 		_room("main_2", "elite", 4, 0, 4, biome, "enemy_synergy"),
-		_room("boss_prep", "boss_prep", 5, 0, 4, biome, "rest_and_resupply"),
-		_room("boss", "boss", 6, 0, 5, biome, "phase_arena")
+		_room("gauntlet", "elite", 5, 0, 5, biome, "enemy_synergy"),
+		_room("boss_prep", "boss_prep", 6, 0, 5, biome, "rest_and_resupply"),
+		_room("boss", "boss", 7, 0, 6, biome, "phase_arena")
 	]
 	nodes[3]["key_drop"] = "ritual_key"
 	var edges: Array[Dictionary] = [
 		_edge("entrance", "main_1"),
 		_edge("main_1", "junction"),
 		_edge("junction", "main_2"),
-		_edge("main_2", "boss_prep"),
+		_edge("main_2", "gauntlet"),
+		_edge("gauntlet", "boss_prep"),
 		_edge("boss_prep", "boss"),
 		_edge("junction", "side_treasure"),
 		_edge("side_treasure", "ritual"),
